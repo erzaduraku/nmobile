@@ -1,6 +1,6 @@
 // Shared canvas building blocks for all templates: slash motif, badges, the data stack.
 import { metaRows, metaRow, colorsRow } from './meta.js'
-import { photoBg, rr, font, fit, wrapFit, drawLines, drawPhoto, drawLogo, burst, drawDeco, icon, logoWidth } from '../../../lib/canvas/draw.js'
+import { rr, font, fit, wrapFit, drawPhoto, icon } from '../../../lib/canvas/draw.js'
 
 export const SIZES = { post: { w: 1080, h: 1350 }, story: { w: 1080, h: 1920 } }
 // "818.99" / "818,99" / "1.199" / "899" -> "818,99€" / "1199€" / "899€"; teksti tjetër mbetet siç është

@@ -1,58 +1,59 @@
-name: Supabase Security and Full-Stack Tests
+name: Supabase
 
-# Starts a local Supabase (all migrations applied from scratch) and runs:
-#   schema lint, security advisors, pgTAP database tests (RLS and business rules),
-#   Deno integration tests for the Edge Functions, and the full-stack Playwright test.
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
-    paths:
-      - "supabase/**"
-      - "src/**"
-      - "e2e/**"
-      - "package.json"
-      - "package-lock.json"
-      - "playwright.supabase.config.js"
-      - ".github/workflows/supabase-security.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  supabase:
-    name: Database, Edge Functions and full-stack E2E
+  database-security:
+    name: Database and functions
     runs-on: ubuntu-latest
     timeout-minutes: 30
-
     steps:
-      - name: Checkout repository
+      - name: Check out the code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
       - name: Install dependencies
         run: npm ci
 
-      # The CLI version must match supabase/config.jsonc (CLI 3.x reads JSONC).
-      - name: Setup Supabase CLI
-        uses: supabase/setup-cli@v1
-        with:
-          version: 3.4.0
+      - name: Install the Supabase CLI
+        run: npm install -g supabase@3.4.0
 
-      - name: Setup Deno
-        uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.1.4
-
-      - name: Start local Supabase (applies every migration)
+      - name: Start local Supabase
         run: supabase start
+
+      - name: Export local Supabase credentials
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env | grep -E '^[A-Z0-9_]+=')"
+          {
+            echo "SUPABASE_URL=${API_URL}"
+            echo "SUPABASE_ANON_KEY=${ANON_KEY}"
+            echo "SUPABASE_SERVICE_ROLE_KEY=${SERVICE_ROLE_KEY}"
+          } >> "$GITHUB_ENV"
+          secret="$(docker exec supabase_db_nmobile psql -U postgres -tAc "select decrypted_secret from vault.decrypted_secrets where name = 'instagram_scheduler_secret'")"
+          echo "SCHEDULER_SECRET=${secret}" >> "$GITHUB_ENV"
 
       - name: Database schema lint
         run: supabase db lint --fail-on error
@@ -60,34 +61,16 @@ jobs:
       - name: Security advisors
         run: supabase db advisors --type security --fail-on error
 
-      - name: Database tests (pgTAP)
+      - name: Database tests
         run: supabase test db
 
-      # Local demo keys printed by `supabase status`; they only work against this temporary stack.
-      - name: Export local Supabase settings
-        run: |
-          supabase status -o env > "$RUNNER_TEMP/supabase.env"
-          set -a; . "$RUNNER_TEMP/supabase.env"; set +a
-          secret=$(docker exec supabase_db_nmobile psql -U postgres -tAc "select decrypted_secret from vault.decrypted_secrets where name = 'instagram_scheduler_secret'")
-          echo "::add-mask::$secret"
-          {
-            echo "SUPABASE_URL=$API_URL"
-            echo "SUPABASE_ANON_KEY=$ANON_KEY"
-            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
-            echo "SCHEDULER_SECRET=$secret"
-          } >> "$GITHUB_ENV"
+      - name: Edge Function tests
+        run: npm run test:functions
 
-      - name: Edge Function integration tests (Deno)
-        run: deno test --allow-all supabase/functions/tests/
-
-      - name: Install Playwright browser
+      - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Full-stack E2E test against local Supabase
+      - name: Full-stack tests
         run: npm run test:e2e:supabase
         env:
           CI: true
-
-      - name: Stop local Supabase
-        if: always()
-        run: supabase stop --no-backup

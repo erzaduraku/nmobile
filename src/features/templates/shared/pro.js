@@ -30,7 +30,7 @@ function hexA(c, a) {
 /* Produkti pa kuti: pritet sfondi i bardhë (bbox) dhe vizatohet me "multiply"
    mbi sfond të çelët, që e bardha të zhduket. Kurrë nuk pritet vetë produkti:
    futet i tëri brenda kutisë (cx,cy = qendra), me një rrotullim të lehtë. */
-export function proPhoto(ctx, img, cx, cy, maxW, maxH, rot = 0, align = 'center') {
+export function proPhoto(ctx, img, cx, cy, maxW, maxH, rot = 0, _align = 'center') {
   if (!img) { ctx.save(); rr(ctx, cx - maxW * 0.3, cy - maxH * 0.45, maxW * 0.6, maxH * 0.9, 50); ctx.fillStyle = '#ddd'; ctx.fill(); ctx.restore(); return }
   const info = photoBg(img), cut = cutout(img)
   const src = cut || img

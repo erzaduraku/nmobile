@@ -44,7 +44,7 @@ flowchart LR
     fns["Edge Functions (Deno)<br/>oauth, publish, scheduler, insights,<br/>media, permalink, refresh, analyze"]
     db[("PostgreSQL<br/>RLS, triggers, SQL functions")]
     cron["pg_cron + pg_net<br/>every 5 min"]
-    vault["Vault<br/>scheduler secret"]
+    vault["Vault<br/>scheduler secret and URL"]
   end
   ig["Instagram Graph API"]
   groq["Groq vision API"]
@@ -59,7 +59,7 @@ flowchart LR
   storage --> db
   fns -- "service role" --> db
   fns --> storage
-  cron -- "x-scheduler-secret" --> fns
+  cron -- "Vault URL + x-scheduler-secret" --> fns
   vault -.-> cron
   fns --> ig
   fns --> groq
@@ -234,7 +234,8 @@ sequenceDiagram
   participant D as PostgreSQL
   participant I as Instagram
 
-  C->>V: read scheduler secret
+  C->>V: read scheduler secret and instagram_scheduler_url
+  Note over C,V: migration 021. Empty URL falls back to the hosted URL from migration 015
   C->>F: POST (x-scheduler-secret) via pg_net
   F->>D: rpc check_scheduler_secret(secret)
   alt wrong secret
@@ -311,7 +312,7 @@ sequenceDiagram
 | Authentication | Supabase Auth (email + password). Every user-facing Edge Function verifies the JWT itself (`userFrom()`). |
 | Data isolation | RLS on every table (`auth.uid() = user_id`). Storage policies limit files to the folder `<user_id>/`. Migration 017 enforces the same rule on stored paths. |
 | Business rules | Migration 020 guard trigger: server-only columns, allowed status transitions, locked `publishing`/`posted` rows. |
-| Secrets | Instagram tokens: column grants hide `access_token` from browser roles. `INSTAGRAM_APP_SECRET` and `GROQ_API_KEY` are function secrets. The scheduler secret is in Vault. |
+| Secrets | Instagram tokens: column grants hide `access_token` from browser roles. `INSTAGRAM_APP_SECRET` and `GROQ_API_KEY` are function secrets. The scheduler secret and, from migration 021, the function URL are in Vault. Local `supabase/seed.sql` sets the URL to the local function. |
 | Third-party input | Instagram media URLs are only fetched from Instagram/Facebook CDNs, without following redirects, with a size cap. Model output is validated against fixed enums and ranges. |
 | OAuth | A random `state` is checked before the code is exchanged. A missing saved state is rejected. |
 | Verification | 53 pgTAP tests (RLS and rules), 28 Edge Function integration tests, 1 full-stack E2E test, CodeQL, Gitleaks, npm audit. |

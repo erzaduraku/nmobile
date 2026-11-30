@@ -75,7 +75,7 @@ database state.
 
 ## instagram-scheduler
 
-Called every 5 minutes by pg_cron (migration 015). No user token is involved.
+Called every 5 minutes by pg_cron (migrations 015 and 021). No user token is involved. The job URL is Vault secret `instagram_scheduler_url` when that secret is set, and the hosted URL from migration 015 otherwise.
 
 **Authentication:** the header `x-scheduler-secret` must match the Vault secret (`check_scheduler_secret`). Otherwise the function returns 403.
 

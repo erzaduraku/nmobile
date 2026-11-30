@@ -1,11 +1,25 @@
 // instagram-scheduler: secret check, publishing due rows, leaving future rows, recovering interrupted rows.
 // Needs SCHEDULER_SECRET (the Vault secret from migration 015); see supabase/functions/tests/README.md.
 import { assertEquals } from 'jsr:@std/assert@1'
+import postgres from 'npm:postgres'
 import { handler } from '../instagram-scheduler/handler.ts'
 import { connectInstagram, getPost, instagramOk, mockExternal, newUser, post, postWithImage, service, test } from './helpers.ts'
 
-const SECRET = Deno.env.get('SCHEDULER_SECRET') ?? ''
-const call = (secret = SECRET) => handler(post({}, { headers: { 'x-scheduler-secret': secret } }))
+// CI sets SCHEDULER_SECRET. Locally, read it from the local Vault over the normal database URL.
+let SECRET = Deno.env.get('SCHEDULER_SECRET') ?? ''
+async function secret() {
+  if (SECRET) return SECRET
+  const url = Deno.env.get('DB_URL') || Deno.env.get('SUPABASE_DB_URL') || ''
+  if (!url) throw new Error('SCHEDULER_SECRET is not set')
+  const sql = postgres(url, { max: 1 })
+  try {
+    const rows = await sql`select decrypted_secret from vault.decrypted_secrets where name = 'instagram_scheduler_secret'`
+    SECRET = String(rows[0]?.decrypted_secret || '')
+  } finally { await sql.end({ timeout: 1 }) }
+  if (!SECRET) throw new Error('scheduler secret is missing from Vault')
+  return SECRET
+}
+const call = async (value?: string) => handler(post({}, { headers: { 'x-scheduler-secret': value ?? await secret() } }))
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60e3).toISOString()
 
 test('rejects a call without the scheduler secret', async () => {
@@ -19,7 +33,7 @@ test('a logged-in user token is not accepted instead of the secret', async () =>
 })
 
 test('publishes due posts, leaves future posts and recovers interrupted ones', async () => {
-  if (!SECRET) throw new Error('SCHEDULER_SECRET is not set')
+  await secret()
   const a = await newUser()
   await connectInstagram(a.id)
   const due = await postWithImage(a.id, { status: 'scheduled', scheduled_at: minutesAgo(1) })
@@ -53,7 +67,7 @@ test('publishes due posts, leaves future posts and recovers interrupted ones', a
 })
 
 test('a scheduled post without a connected Instagram account is marked failed with a reason', async () => {
-  if (!SECRET) throw new Error('SCHEDULER_SECRET is not set')
+  await secret()
   const a = await newUser()
   const due = await postWithImage(a.id, { status: 'scheduled', scheduled_at: minutesAgo(1) })
   const ig = mockExternal(() => undefined)

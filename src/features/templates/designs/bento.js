@@ -1,5 +1,5 @@
 import { font, fit, wrapFit, drawLines, drawPhoto, drawLogo, drawDeco } from '../../../lib/canvas/draw.js'
-import { fmtPrice, ink, hasP, specParts, ASK, badgeFor, slash, slashes, offerTag, stack, shade, cutCard, specIcon } from '../shared/blocks.js'
+import { fmtPrice, ink, hasP, specParts, ASK, badgeFor, slashes, offerTag, stack, shade, cutCard, specIcon } from '../shared/blocks.js'
 
 // =============== 9. BENTO (pllaka të errëta me cepa të prerë) ===============
 export default function bento(ctx, W, H, d, t) {

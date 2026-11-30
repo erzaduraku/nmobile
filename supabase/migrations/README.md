@@ -1,36 +1,50 @@
 # Database migrations
 
-Run each file once, in order, in the Supabase dashboard: **SQL Editor → New query → paste → Run**.
-
-| File | Purpose | Status |
-|---|---|---|
-| `001_initial.sql` | `shop_settings` table (logo, phone, address per user) + RLS, optional public `logos` bucket. Identical to `../schema.sql`. | Already applied |
-| `002_posts.sql` | `posts` table (history of generated posts) + RLS, private `posts` storage bucket + per-user policies. | New – run it |
+Apply each file once, in order, in the Supabase SQL editor, or let `npx supabase@3.4.0 start` apply all of them to an empty local database.
 
 ## Rules
-- Never edit a migration that has already been applied (including `../schema.sql`).
-- Every future database change = a **new numbered file** (`003_....sql`, `004_....sql`, ...).
-- Write migrations to be idempotent (`if not exists`, `drop policy if exists`, `on conflict do nothing`) and comment what each block does and why.
+
+- Never edit a migration that has already been applied, including `../schema.sql` and `015_scheduled_posts.sql`.
+- The next change is a new numbered file.
+- Prefer idempotent SQL (`if not exists`, `drop policy if exists`, `on conflict do nothing`) and say what each block is for.
+- Do not put production service-role keys or the scheduler secret value in a migration. Migration 015 creates the scheduler secret inside Vault at apply time.
 
 ## Files
-- `001_initial.sql` – shop settings (already applied).
-- `002_posts.sql` – posts history table + private `posts` bucket.
-- `003_instagram.sql` – per-user Instagram accounts (token hidden from clients) + `ig-temp` bucket.
-- `004_drafts.sql` – drafts (`status` draft/posted, `photo_path`, `updated_at`) and device fields (`model_code`, `region`, `no_active`).
-- `005_extra_fields.sql` – `posts.extra` (jsonb with optional fields) and `shop_settings.whatsapp` / `instagram`.
-- `006_instagram_permalink.sql` – `posts.ig_media_id` and `posts.ig_permalink` (link to the published Instagram post, for "Hape në Instagram") (applied).
-- `007_post_photos.sql` – `posts.photo2_path` (second product photo stored as a file in the `posts` bucket instead of a dataURL in `extra`) (applied).
-- `008_exported_status.sql` – new `posts.status` value `exported` (downloaded/shared only); old 'posted' rows without Instagram id/link become 'exported' (applied).
-- `009_photo_original.sql` – `posts.photo_orig_path` (original upload kept while the background is removed, for undo) (applied).
-- `010_instagram_insights.sql` – `posts.ig_stats` / `ig_stats_at` (cached Instagram statistics) and `instagram_accounts.scopes` (granted permissions) (applied).
-- `011_instagram_shared.sql` – index on `instagram_accounts.ig_user_id` (same Instagram account on several app logins is allowed) and `instagram_media_stats` (statistics per Instagram media, server-only) (applied).
-- `012_ig_deleted.sql` – `posts.ig_deleted_at` (post deleted directly on Instagram; hidden in the app, row kept) (applied).
-- `013_draft_limit.sql` through `015_scheduled_posts.sql` – draft and posted limits, and scheduled publishing.
-- `016_post_image_analysis.sql` – cached visual features. One row per user, image hash, provider, model and prompt version. Service role writes it; the user can read their own rows.
-- `017_post_path_owner.sql` – a post path must be empty or start with that user's id.
-- `018_analysis_links.sql` – links one cached analysis to each post or Instagram media that asked for it. A second post does not replace the first post id on the feature row.
-- `019_recommendation_snapshots.sql` – recommendation history. Insert and select are limited to the owner. The same algorithm version does not insert the same snapshot twice; a new version keeps the old rows.
 
-- `020_post_rules.sql` – the database enforces the posts rules for browser roles: Instagram and scheduler columns are server-only, only allowed status changes, `publishing`/`posted` rows are locked, one limit rule (`post_limit`, `posts_over_limit`) shared by the app, the scheduler and the 013/014 triggers. Tests: `supabase/tests/database/post_rules.test.sql` (`supabase test db`).
+| File | Purpose |
+|---|---|
+| `001_initial.sql` | `shop_settings`, RLS, public `logos` bucket. Same content as `../schema.sql`. |
+| `002_posts.sql` | `posts` and the private `posts` bucket. |
+| `003_instagram.sql` | `instagram_accounts`. Browser roles cannot read `access_token`. Public `ig-temp` bucket. |
+| `004_drafts.sql` | Draft status, `photo_path`, device fields. |
+| `005_extra_fields.sql` | `posts.extra`, WhatsApp and Instagram on shop settings. |
+| `006_instagram_permalink.sql` | `ig_media_id` and `ig_permalink`. |
+| `007_post_photos.sql` | `photo2_path` stored as a file, not a data URL. |
+| `008_exported_status.sql` | `exported` for download or share. Old `posted` rows without an Instagram id become `exported`. |
+| `009_photo_original.sql` | `photo_orig_path` so background removal can be undone. |
+| `010_instagram_insights.sql` | Cached `ig_stats` and granted `scopes`. |
+| `011_instagram_shared.sql` | Index on `ig_user_id`. Server-only `instagram_media_stats`. |
+| `012_ig_deleted.sql` | `ig_deleted_at` when the media is gone on Instagram. The row and files stay. |
+| `013_draft_limit.sql` | At most 5 drafts per user. |
+| `014_posted_limit.sql` | At most 20 posted rows and 20 cached stats. |
+| `015_scheduled_posts.sql` | `scheduled_at`, `schedule_error`, schedule statuses, `pg_cron`, `pg_net`, Vault secret, and a cron job whose URL is the hosted project. |
+| `016_post_image_analysis.sql` | Cached visual features. The service role writes them. The user can read their own rows. |
+| `017_post_path_owner.sql` | A post path is empty or starts with that user's id. |
+| `018_analysis_links.sql` | Several posts can link to one analysis without overwriting each other. |
+| `019_recommendation_snapshots.sql` | Recommendation history. Insert and select are limited to the owner. |
+| `020_post_rules.sql` | Browser roles cannot write Instagram or scheduler columns, cannot make other status changes, and cannot edit `publishing` or `posted` rows. Limits go through `posts_over_limit`. |
+| `021_scheduler_url.sql` | Replaces the cron command so each run reads `instagram_scheduler_url` from Vault. If that secret is empty, the hosted URL from 015 is still used. |
 
-Run 016 through 019 in order if they are not already applied. Do not edit 001–017. Deploy `analyze-post-image` after 016 and 018, and set `GROQ_API_KEY` (optional `IMAGE_ANALYSIS_MODEL`) with `supabase secrets set`. That key is not a Vite variable.
+`supabase/seed.sql` sets `instagram_scheduler_url` to the local functions URL. Seed runs on local reset only, not on `supabase db push`.
+
+## Tests
+
+From the repository root, with Docker running and the local stack up:
+
+```bash
+npm run test:db
+```
+
+That runs pgTAP in `supabase/tests/database/` (`rls.test.sql`, `post_rules.test.sql`, `scheduler.test.sql`). Each file rolls back its transaction.
+
+Deploy `analyze-post-image` after 016 and 018. Set `GROQ_API_KEY` with `supabase secrets set` if analysis should call Groq. That key is not a Vite variable.

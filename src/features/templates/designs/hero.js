@@ -1,6 +1,6 @@
 import { drawLogo, drawDeco, font, rr } from '../../../lib/canvas/draw.js'
 import { stack, shade } from '../shared/blocks.js'
-import { proPhoto, proTitle, proPill } from '../shared/pro.js'
+import { proPhoto, proTitle } from '../shared/pro.js'
 import { silkBg, glow } from '../shared/silk.js'
 import { topTitle } from '../shared/kit.js'
 

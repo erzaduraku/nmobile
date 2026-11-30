@@ -1,7 +1,7 @@
 # N Mobile – Database
 
 PostgreSQL (Supabase) with Row Level Security. The schema is defined only by the numbered migrations in
-`supabase/migrations/` (001–020). This document describes the result.
+`supabase/migrations/` (001–021). This document describes the result.
 
 ## 1. Entity–relationship diagram
 
@@ -185,10 +185,11 @@ The `posts_guard` trigger checks every insert, update and delete made by browser
 `posts_posted_limit`. A separate trigger keeps at most 20 rows per Instagram account in
 `instagram_media_stats`.
 
-### Scheduler support (migration 015)
+### Scheduler support (migrations 015 and 021)
 
-pg_cron calls `instagram-scheduler` every 5 minutes through pg_net. The shared secret is created in Vault
-and checked by `check_scheduler_secret(text)`, which only the service role may execute.
+pg_cron calls `instagram-scheduler` every 5 minutes through pg_net. Migration 015 creates the shared secret in Vault. `check_scheduler_secret(text)` checks it, and only the service role may execute that function.
+
+Migration 015 schedules the job against one hosted function URL. That file is not edited. Migration 021 replaces the job command so each run reads Vault secret `instagram_scheduler_url` and uses the hosted URL only when that secret is missing or empty. `supabase/seed.sql` sets the local URL during `supabase start` and `supabase db reset`. Seed is not applied by `supabase db push`, so the hosted project keeps the 015 URL until the secret is set there. The secret value is not stored in git.
 
 ## 5. Migrations
 
@@ -207,8 +208,8 @@ npx supabase@3.4.0 db push
 ```
 
 The project has historically applied migrations by pasting them into the dashboard SQL Editor, and that
-still works. Migration `015` contains the production project URL in the cron job: change it before you run
-it on another project.
+still works. Do not edit migration 015 to change the project URL. Apply migration 021, then set Vault
+secret `instagram_scheduler_url` on that project if it should not use the hosted fallback.
 
 ## 6. Tests
 
@@ -216,3 +217,4 @@ it on another project.
 
 - `rls.test.sql` (28 tests): user B cannot read, change or delete user A's rows in any table or in the `posts` bucket. Anonymous visitors read nothing. The token column is hidden even from its owner. Server-only tables reject browser access.
 - `post_rules.test.sql` (25 tests): every rule in section 4, plus the limit functions and triggers.
+- `scheduler.test.sql` (5 tests): the cron job exists, its command reads `instagram_scheduler_url`, the hosted URL remains the fallback, and a browser cannot take the publishing lock or change another user's schedule.

@@ -11,18 +11,23 @@ in `helpers.ts`. An unexpected external call fails the test.
 | `instagram-scheduler.test.ts` | Vault secret check, due vs. future rows, recovery of interrupted rows, missing Instagram account |
 | `analyze-post-image.test.ts` | Login and ownership, id validation, Instagram CDN allow-list, model-output validation, hash cache, missing key, rate limit |
 | `instagram-auth.test.ts` | OAuth code exchange (success and failure), token never readable from the browser, refresh endpoint restricted to the service role |
+| `instagram-media.test.ts` | Login required, anon key rejected, not connected, feed mock, deleted flag only on the caller row |
+| `instagram-insights.test.ts` | Login required, not connected, statistics stored on the caller row only |
+| `instagram-permalink.test.ts` | Login required, not connected, permalink stored on the caller row only |
 
 ## Run locally
 
 ```bash
 npx supabase@3.4.0 start                      # Docker must be running
-npx supabase@3.4.0 status -o env              # shows API_URL, ANON_KEY, SERVICE_ROLE_KEY
+eval "$(npx supabase@3.4.0 status -o env)"    # API_URL, ANON_KEY, SERVICE_ROLE_KEY
 
-export SUPABASE_URL=http://127.0.0.1:54321
-export SUPABASE_ANON_KEY=<ANON_KEY>
-export SUPABASE_SERVICE_ROLE_KEY=<SERVICE_ROLE_KEY>
-export SCHEDULER_SECRET=$(docker exec supabase_db_nmobile psql -U postgres -tAc \
-  "select decrypted_secret from vault.decrypted_secrets where name = 'instagram_scheduler_secret'")
+# The tests read the SUPABASE_* names. CI maps the status variables the same way.
+export SUPABASE_URL="$API_URL"
+export SUPABASE_ANON_KEY="$ANON_KEY"
+export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
+# Optional. If SCHEDULER_SECRET is unset, the scheduler tests read Vault through DB_URL
+# (the local database URL from `supabase status -o env`, password postgres).
+export DB_URL="$DB_URL"
 
 deno test --allow-all supabase/functions/tests/    # or: npm run test:functions
 ```

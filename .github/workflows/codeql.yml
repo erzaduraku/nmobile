@@ -1,5 +1,4 @@
-
-name: CodeQL Security Analysis
+name: CodeQL
 
 on:
   push:
@@ -13,18 +12,20 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   analyze:
-    name: Analyze JavaScript
+    name: CodeQL
     runs-on: ubuntu-latest
-
     permissions:
       actions: read
       contents: read
       security-events: write
-
     steps:
-      - name: Checkout repository
+      - name: Check out the code
         uses: actions/checkout@v4
 
       - name: Initialize CodeQL
