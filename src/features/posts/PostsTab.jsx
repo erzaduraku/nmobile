@@ -55,7 +55,7 @@ export default function PostsTab({ ed }) {
   const count = Object.fromEntries(SEG.map(([id]) => [id, posts.filter((p) => inF(p, id)).length]))
   const segs = SEG.filter(([id]) => id !== 'scheduled' || count.scheduled || f === 'scheduled') // planned tab only when used
   const list = posts.filter((p) => inF(p, f)).sort((a, b) => (f === 'scheduled' ? Date.parse(a.scheduled_at || 0) - Date.parse(b.scheduled_at || 0) : 0))
-  const promo = useMemo(() => pickPromote(posts.filter((p) => st(p) === 'posted')), [posts])
+  const promo = useMemo(() => pickPromote(posts.filter((p) => st(p) === 'posted')), [posts, st])
   const promoPost = promo && posts.find((p) => p.id === promo.id)
   const report = useMemo(() => buildReport(posts, analyses || []), [posts, analyses])
   const analyze = async (p) => {

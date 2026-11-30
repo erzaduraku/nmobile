@@ -33,6 +33,8 @@ export default function Editor({ user }) {
   const { tab, setTab, img, type, tpl, th, data, ready, preview, logoUrl, toast, onPhoto, reuse, refreshPosts, makeBlob } = base
   // Photos are loaded before the editor opens, so it never shows a half-restored draft
   const ed = { ...base, reuse: async (p) => { await reuse(p); setScreen('editor') } }
+  // refreshPosts is recreated every render. Reloading only when the screen changes avoids a fetch loop.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (screen !== 'editor') refreshPosts() }, [screen])
 
   const i = STEPS.findIndex((s) => s.id === tab), step = STEPS[i], next = STEPS[i + 1]

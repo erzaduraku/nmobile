@@ -1,31 +1,25 @@
-
-name: Security Scanning
+name: Security
 
 on:
   push:
-    branches:
-      - main
-
+    branches: [main]
   pull_request:
-    branches:
-      - main
-
+    branches: [main]
   schedule:
     - cron: "0 7 * * 1"
-
   workflow_dispatch:
 
-# Default permissions for all jobs
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-
-  # 1. Scan repository for exposed secrets
   secrets-scan:
-    name: Secret Scanning (Gitleaks)
+    name: Secret scan
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -33,15 +27,11 @@ jobs:
           fetch-depth: 0
 
       - name: Run Gitleaks
-        uses: gitleaks/gitleaks-action@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 detect --source=/repo --redact --verbose --exit-code 1
 
-  # 2. Scan npm dependencies for vulnerabilities
   dependency-scan:
-    name: Dependency Vulnerability Scan
+    name: Dependency audit
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -58,16 +48,13 @@ jobs:
       - name: Run npm audit
         run: npm audit --audit-level=high
 
-  # 3. Review dependencies added in Pull Requests
-  
   dependency-review:
-    name: Pull Request Dependency Review
+    name: Dependency review
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-
     permissions:
       contents: read
-
+      pull-requests: read
     steps:
       - name: Review dependencies
         uses: actions/dependency-review-action@v5

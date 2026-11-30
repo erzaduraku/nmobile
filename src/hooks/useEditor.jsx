@@ -187,6 +187,8 @@ export default function useEditor(user) {
     } catch { setPosts(postsForView({ failed: true, local: localPosts() })); say('Postimet nuk u ngarkuan nga serveri') }
     setPostsBusy(false)
   }
+  // refreshPosts is recreated every render. Reload the list only when the signed-in user changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { refreshPosts() }, [user])
   // Linku i Instagramit për postimet e vjetra pa ig_permalink (kërkohet një herë për seancë)
   const linkTried = useRef(new Set())
@@ -255,13 +257,17 @@ export default function useEditor(user) {
     const media = await loadIgFeed()
     await refreshStats(true, media ? mergeIgFeed(posts, media, igStats) : postsView)
   }
-  useEffect(() => { if (user && ig && !postsBusy && !igFeed.loaded && !igFeed.busy) loadIgFeed() }, [user, ig, postsBusy, igFeed.loaded])
+  // loadIgFeed is recreated every render. loaded/busy already allow one fetch per account.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (user && ig && !postsBusy && !igFeed.loaded && !igFeed.busy) loadIgFeed() }, [user, ig, postsBusy, igFeed.loaded, igFeed.busy])
   useEffect(() => {
     if (statsAuto.current || !user || !ig || postsBusy || !igFeed.loaded) return
     const pub = postsView.filter((p) => postStatus(p) === 'posted' && p.ig_media_id)
     if (!pub.length) return
     statsAuto.current = true
     if (pub.some((p) => !p.ig_stats?.fetched_at || Date.now() - Date.parse(p.ig_stats.fetched_at) > 6 * 36e5)) refreshStats(false)
+  // refreshStats is recreated every render. statsAuto.current runs this once per session.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [postsView, ig, user, postsBusy, igFeed.loaded])
   const statsNeedReconnect = Boolean(ig) && (stats.needsReconnect || !hasInsightsScope(ig))
   // Ku të çojë "Hape në Instagram": postimi i saktë, ose profili nëse linku s'dihet
@@ -451,7 +457,7 @@ export default function useEditor(user) {
 
   const th = themeById(theme)
   const data = useMemo(() => ({ img, imgOrig, model, price, offer, spec, info, cta, code, region, noActive, ...x, img2, contact, logo: logoImg }), [img, imgOrig, model, price, offer, spec, info, cta, code, region, noActive, x, img2, contact, logoImg])
-  useEffect(() => { if (!captionEdited) setCaption(makeCaption({ model, price, offer, specF, info, code, region, noActive, ...x, contact }, theme, variant, capOpts)) }, [model, price, offer, spec, info, code, region, noActive, x, contact, theme, variant, captionEdited, capOpts])
+  useEffect(() => { if (!captionEdited) setCaption(makeCaption({ model, price, offer, specF, info, code, region, noActive, ...x, contact }, theme, variant, capOpts)) }, [model, price, offer, spec, specF, info, code, region, noActive, x, contact, theme, variant, captionEdited, capOpts])
   // caption edits / style changes are saved with the draft too (but never turn an already posted design into a new draft)
   const capFirst = useRef(true)
   useEffect(() => {
@@ -459,6 +465,8 @@ export default function useEditor(user) {
     if (restoring.current || !img || publishedRef.current) return
     dirty.current = true; clearTimeout(draftT.current)
     draftT.current = setTimeout(() => { if (dirty.current) saveDraft(true) }, 2500)
+  // saveDraft is recreated every render and would restart this timer immediately. Photo changes are saved by the effect below.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [caption, captionEdited, capOpts])
   // Autoruajtje e draftit (pas 2.5 s pa ndryshime)
   const firstRun = useRef(true)
@@ -470,6 +478,8 @@ export default function useEditor(user) {
     dirty.current = true; setDraftState('')
     clearTimeout(draftT.current)
     draftT.current = setTimeout(() => { if (dirty.current) saveDraft(true) }, 2500)
+  // saveDraft is recreated every render and would restart this timer on every render.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [img, model, price, offer, spec, info, cta, code, region, noActive, x, tpl, type, theme])
 
   const toastT = useRef(null)

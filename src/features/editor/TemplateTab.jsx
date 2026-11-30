@@ -3,7 +3,7 @@ import PostCanvas from '../../components/ui/PostCanvas.jsx'
 import { TEMPLATES } from '../templates/index.js'
 
 export default function TemplateTab({ ed }) {
-  const { data, ready, setTpl, setType, th, theme, tpl, type } = ed
+  const { data, ready, setTpl, setType, th, tpl, type } = ed
   return (
           <div>
             <div className="grid grid-cols-2 gap-2 p-1 bg-neutral-100 rounded-2xl mb-4">

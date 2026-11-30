@@ -92,7 +92,7 @@ export function ovBar(ctx, W, H, d, t) {
 
 // 3. MINIMAL: vetëm logo e vogël, emri poshtë majtas dhe stiker i kuq rrethor me çmimin
 export function ovMin(ctx, W, H, d, t) {
-  const { st, M, top, bottom } = safe(W, H)
+  const { st, M, bottom } = safe(W, H)
   const logoY = st ? 150 : 56, fh = footH(d, 22)
   const r = st ? 168 : 148, zb = bottom - fh - (fh ? 16 : 0)
   const scx = W - M - r, scy = zb - r

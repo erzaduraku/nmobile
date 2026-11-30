@@ -1,8 +1,5 @@
-name: Supabase Security and Full-Stack Tests
+name: Supabase
 
-# Starts a local Supabase (all migrations applied from scratch) and runs:
-#   schema lint, security advisors, pgTAP database tests (RLS and business rules),
-#   Deno integration tests for the Edge Functions, and the full-stack Playwright test.
 on:
   push:
     branches: [main]
@@ -21,12 +18,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  supabase:
-    name: Database, Edge Functions and full-stack E2E
+  database-security:
+    name: Database and functions
     runs-on: ubuntu-latest
     timeout-minutes: 30
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -40,18 +40,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # The CLI version must match supabase/config.jsonc (CLI 3.x reads JSONC).
       - name: Setup Supabase CLI
         uses: supabase/setup-cli@v1
         with:
           version: 3.4.0
 
-      - name: Setup Deno
+      - name: Set up Deno
         uses: denoland/setup-deno@v2
         with:
           deno-version: v2.1.4
 
-      - name: Start local Supabase (applies every migration)
+      - name: Start local Supabase
         run: supabase start
 
       - name: Database schema lint
@@ -60,15 +59,15 @@ jobs:
       - name: Security advisors
         run: supabase db advisors --type security --fail-on error
 
-      - name: Database tests (pgTAP)
+      - name: Database tests
         run: supabase test db
 
-      # Local demo keys printed by `supabase status`; they only work against this temporary stack.
       - name: Export local Supabase settings
         run: |
+          set -euo pipefail
           supabase status -o env > "$RUNNER_TEMP/supabase.env"
           set -a; . "$RUNNER_TEMP/supabase.env"; set +a
-          secret=$(docker exec supabase_db_nmobile psql -U postgres -tAc "select decrypted_secret from vault.decrypted_secrets where name = 'instagram_scheduler_secret'")
+          secret="$(docker exec supabase_db_nmobile psql -U postgres -tAc "select decrypted_secret from vault.decrypted_secrets where name = 'instagram_scheduler_secret'")"
           echo "::add-mask::$secret"
           {
             echo "SUPABASE_URL=$API_URL"
@@ -77,8 +76,8 @@ jobs:
             echo "SCHEDULER_SECRET=$secret"
           } >> "$GITHUB_ENV"
 
-      - name: Edge Function integration tests (Deno)
-        run: deno test --allow-all supabase/functions/tests/
+      - name: Edge Function integration tests
+        run: npm run test:functions
 
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium

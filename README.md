@@ -110,23 +110,29 @@ N Mobile uses a **Backend-as-a-Service** architecture. There is no custom applic
 - Simple data reads and writes (posts, settings) go straight from the browser to Supabase's REST layer (PostgREST). Row Level Security policies in PostgreSQL decide what each user may access.
 - Operations that need a secret (Instagram tokens, the Groq key) or must run without a user (scheduling) are Supabase Edge Functions.
 
+```mermaid
+flowchart LR
+  browser[Browser_PWA]
+  editor[useEditor]
+  rest[PostgREST_and_RLS]
+  edge[Edge_Functions]
+  db[(PostgreSQL)]
+  store[Storage]
+  cron[pg_cron]
+  ig[Instagram_Graph]
+  groq[Groq]
+  browser --> editor
+  editor --> rest
+  editor --> edge
+  rest --> db
+  edge --> db
+  edge --> store
+  cron --> edge
+  edge --> ig
+  edge --> groq
 ```
-┌──────────────────────────── Browser / installed PWA ────────────────────────────┐
-│ React UI ─ useEditor (state) ─ Canvas templates ─ background removal (WASM)      │
-│ localStorage / IndexedDB (device-only mode, offline drafts)                      │
-└───────────────┬──────────────────────────────┬───────────────────────────────────┘
-                │ supabase-js (JWT)            │ functions.invoke (JWT)
-                ▼                              ▼
-┌───────────── Supabase ───────────────────────────────────────────────────────────┐
-│ Auth │ PostgREST + RLS │ Storage (posts, logos, ig-temp) │ Edge Functions (Deno) │
-│ PostgreSQL: shop_settings, posts, instagram_accounts, instagram_media_stats,     │
-│             post_image_analyses, post_image_analysis_links,                     │
-│             recommendation_snapshots                                             │
-│ pg_cron ──(every 5 min, Vault secret)──▶ instagram-scheduler                     │
-└──────────────────────────────────────────┬───────────────────────────────────────┘
-                                           ▼
-                         Instagram Graph API        Groq vision API
-```
+
+The browser keeps device-only drafts in localStorage and IndexedDB. Signed-in reads and writes go through `supabase-js` with the user JWT. Secrets stay in Edge Functions. The other diagrams (data model, sign-in, publishing, and the scheduler) are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ### Main data flows
 
@@ -173,8 +179,9 @@ nmobile/
 ├── supabase/
 │   ├── config.jsonc          Supabase CLI 3 configuration for the local stack
 │   ├── schema.sql            Initial schema (same as migration 001)
-│   ├── migrations/           001–020 numbered SQL migrations + README
-│   ├── tests/database/       pgTAP tests: RLS and posts business rules
+│   ├── migrations/           001–021 numbered SQL migrations + README
+│   ├── seed.sql              Local Vault URL for the scheduler (not applied by db push)
+│   ├── tests/database/       pgTAP tests: RLS, post rules, scheduler job
 │   └── functions/            Edge Functions (index.ts entry, handler.ts logic), _shared helpers
 │       └── tests/            Deno integration tests for the Edge Functions
 ├── .env.example              Template for local environment variables
@@ -253,7 +260,7 @@ The scheduler secret is created inside Supabase Vault by migration `015` and is 
 
 ## 9. Database Setup and Migrations
 
-Migrations are plain SQL files in `supabase/migrations/`, numbered `001`–`019`. They are written to be **idempotent** (safe to run again). Apply them **in order** in the Supabase dashboard: **SQL Editor → New query → paste → Run**.
+Migrations are plain SQL files in `supabase/migrations/`, numbered `001`–`021`. They are written to be **idempotent** (safe to run again). Apply them **in order** in the Supabase dashboard: **SQL Editor → New query → paste → Run**. A fresh local database applies the same files through `supabase start`. Details are in [`docs/DATABASE.md`](docs/DATABASE.md).
 
 | Migration | Purpose |
 |---|---|
@@ -268,10 +275,11 @@ Migrations are plain SQL files in `supabase/migrations/`, numbered `001`–`019`
 | 017 | CHECK constraint: every file path must sit in the owner's folder |
 | 019 | `recommendation_snapshots` (insert and read own rows only) |
 | 020 | Business rules for `posts`, enforced for browser roles: server-only Instagram and scheduler columns, allowed status changes, locked `publishing`/`posted` rows, one shared limit rule (`posts_over_limit`) |
+| 021 | The cron job reads `instagram_scheduler_url` from Vault and falls back to the hosted URL from 015 |
 
 Rules (from `supabase/migrations/README.md`):
-- Never edit a migration that has already been applied. Every change is a new numbered file.
-- **Migration 015 contains the production project URL** in the cron job (`015_scheduled_posts.sql`). Change it to your project's URL before you run it on another project.
+- Never edit a migration that has already been applied, including 015. Every change is a new numbered file.
+- Migration 015 hard-codes one hosted function URL. Migration 021 reads Vault secret `instagram_scheduler_url` at run time and uses that hosted URL only when the secret is empty. Local `supabase/seed.sql` sets the secret to `http://127.0.0.1:54321/functions/v1/instagram-scheduler`. Do not put production keys in the seed.
 
 **Main tables:** `shop_settings` (1:1 with user), `posts` (N per user), `instagram_accounts` (1:1 with user), `instagram_media_stats` (per Instagram account and media), `post_image_analyses` → `post_image_analysis_links` → `posts`, `recommendation_snapshots` → `posts`. All user tables reference `auth.users(id)` with `on delete cascade`.
 
@@ -285,7 +293,10 @@ Rules (from `supabase/migrations/README.md`):
 | `npm run lint` | ESLint over `src`, `scripts`, `e2e` and the config files |
 | `npm test` | Vitest unit tests, then `node --test` tests |
 | `npm run test:coverage` | Same, with V8 coverage |
-| `npm run test:e2e` | Playwright end-to-end tests (starts its own dev server on port 5199) |
+| `npm run test:e2e` | Playwright device-only tests (dev server on port 5199, empty Supabase variables) |
+| `npm run test:e2e:supabase` | Playwright against a local Supabase (port 5198). Needs the local anon and service-role keys |
+| `npm run test:functions` | Deno tests for Edge Function handlers. Needs a local Supabase |
+| `npm run test:db` | pgTAP via Supabase CLI 3.4.0. Needs Docker |
 | `npm run icons` | Generates the PWA icons |
 | `npm run render-test` | Renders every template × format × theme to PNG (needs Chrome; set `CHROME` to the browser path if needed and `OUT` for the output folder; `WHITE=1` and `NOPRICE=1` are variants) |
 
@@ -330,9 +341,9 @@ The project has five test layers. The first three need nothing but Node.js. The 
 | Unit and component | Vitest (+ jsdom, fake-indexeddb) | `src/**/*.test.js(x)` | 70 | `npm test` |
 | Algorithms and guards | `node --test` | `src/features/insights/insights.test.js`, `src/features/posts/guards.test.js` | 23 | `npm test` |
 | Frontend E2E (device-only mode) | Playwright | `e2e/*.spec.js` | 6 | `npm run test:e2e` |
-| Database: RLS and business rules | pgTAP | `supabase/tests/database/*.test.sql` | 53 | `npm run test:db` |
-| Edge Functions (integration) | Deno test | `supabase/functions/tests/*.test.ts` | 28 | `npm run test:functions` |
-| Full-stack E2E | Playwright + local Supabase | `e2e/backend/*.spec.js` | 1 | `npm run test:e2e:supabase` |
+| Database: RLS, business rules, scheduler | pgTAP | `supabase/tests/database/*.test.sql` | 58 | `npm run test:db` |
+| Edge Functions (integration) | Deno test | `supabase/functions/tests/*.test.ts` | 40 | `npm run test:functions` |
+| Full-stack E2E | Playwright + local Supabase | `e2e/backend/*.spec.js` | 3 | `npm run test:e2e:supabase` |
 
 ### Running the backend tests
 
@@ -357,7 +368,7 @@ The Edge Function tests also need `SCHEDULER_SECRET` and Deno (or Docker). See [
 ### Notes
 
 - `npm run test:e2e` clears the Supabase variables on purpose, so it tests device-only mode and never uses real credentials.
-- Line coverage of the unit tests is about 18%. Canvas templates and React screens are covered by the E2E tests.
+- Line coverage of the Vitest run is 17.87% (statements 15.08%). Canvas templates and React screens are covered by the E2E tests.
 - Vitest is started through `scripts/vitest.mjs`. On Windows, a lowercase drive letter in the working directory (`c:\...`, as the VS Code terminal opens it) makes Vitest 4 load its runner twice, and every suite fails with `Cannot read properties of undefined (reading 'config')`. The launcher changes the drive letter to uppercase. On Linux and macOS it does nothing.
 
 ## 14. Deployment
@@ -394,15 +405,19 @@ The PWA installs only over HTTPS.
 
 ## 15. CI/CD
 
-| Workflow | Trigger | Steps |
-|---|---|---|
-| `ci.yml` | Push / PR to `main` | `npm ci` → lint → unit tests with coverage → build → frontend E2E |
-| `supabase-security.yml` | Push to `main`; PRs that touch `supabase/`, `src/`, `e2e/` or dependencies; manual | Local Supabase (every migration from scratch) → `db lint` → security advisors → pgTAP tests → Deno Edge Function tests → full-stack Playwright test |
-| `codeql.yml` | Push / PR to `main`, weekly | CodeQL `security-extended` analysis for JavaScript/TypeScript |
-| `security.yml` | Push / PR to `main`, weekly | Gitleaks secret scan, `npm audit --audit-level=high`, dependency review on PRs |
-| `dependabot.yml` | Weekly | npm and GitHub Actions updates |
+| Workflow | Name | Trigger | Jobs (these names are the status checks) |
+|---|---|---|---|
+| `ci.yml` | CI | Push and pull request to `main` | `Lint`, `Unit tests`, `Build`, `End-to-end tests` |
+| `security.yml` | Security | Push and pull request to `main`, weekly, manual | `Secret scan` (Gitleaks CLI), `Dependency audit` (`npm audit --audit-level=high`), `Dependency review` on pull requests only |
+| `codeql.yml` | CodeQL | Push and pull request to `main`, weekly, manual | `CodeQL` (`security-extended`, JavaScript and TypeScript) |
+| `supabase-security.yml` | Supabase | Push and pull request to `main`, manual | `Database and functions` |
+| `dependabot.yml` | — | Weekly | npm and GitHub Actions updates |
 
-The Supabase CLI is pinned to 3.4.0 because `supabase/config.jsonc` uses the CLI 3 format. There is no automated deployment: Vercel builds from the repository if connected, and Edge Functions and migrations are deployed by hand (section 14).
+`Database and functions` starts a local Supabase with the CLI pinned to 3.4.0, using only keys from `supabase status`. It runs schema lint, `supabase db advisors --type security` against that local database (not `--remote`), pgTAP, the Deno handler tests, and the full-stack Playwright tests. It does not use hosted credentials. A new push to the same pull request cancels the previous run of that workflow.
+
+Recommended required checks on `main`: `Lint`, `Unit tests`, `Build`, `End-to-end tests`, `Secret scan`, `Dependency audit`, `Dependency review`, `CodeQL`, `Database and functions`. Remove older names (`test`, `Secret Scanning (Gitleaks)`, `Dependency Vulnerability Scan`, `Pull Request Dependency Review`, `Analyze JavaScript`, `Supabase Database Checks`) so a renamed check cannot stay pending.
+
+There is no automated deployment. Vercel builds from the repository if connected, and Edge Functions and migrations are deployed by hand (section 14). Local configuration is `supabase/config.jsonc` (CLI 3). There is no `config.toml`.
 
 ## 16. Screenshots
 
@@ -419,9 +434,7 @@ The repository does not contain screenshots. To generate them from a running dev
 - Migrations are applied by hand, and there is one environment (no staging).
 
 **Future work**
-- Move publish-state updates and status changes fully to the server; restrict writable columns.
-- Add tests for Edge Functions (Deno) and RLS (pgTAP), plus E2E tests against a local Supabase.
-- Automate migrations and deployments in CI; add a staging project.
+- Automate applying migrations to the hosted project, and add a staging project.
 - Cleanup job for `ig-temp`, scheduled token refresh, token encryption, rate limiting.
 - Carousel posts and URL routing.
 
