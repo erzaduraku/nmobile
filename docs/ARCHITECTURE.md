@@ -12,13 +12,13 @@ Related documents: [DATABASE.md](DATABASE.md) (data model and rules), [API.md](A
 
 N Mobile is a **full-stack application on a Backend-as-a-Service (BaaS) platform**:
 
-| Tier | Implementation | Responsibility |
-|---|---|---|
-| Presentation | React 18 single-page app, installable as a PWA | UI, canvas rendering, client-side image processing, offline drafts |
+| Tier              | Implementation                                                                         | Responsibility                                                             |
+| ----------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Presentation      | React 18 single-page app, installable as a PWA                                         | UI, canvas rendering, client-side image processing, offline drafts         |
 | Application / API | Supabase PostgREST (generated REST API) + 8 Supabase Edge Functions (Deno, TypeScript) | CRUD through REST; operations that need secrets or must run without a user |
-| Data | PostgreSQL with Row Level Security, triggers and SQL functions; Supabase Storage | Persistence, authorization and business rules |
-| Platform services | Supabase Auth, pg_cron, pg_net, Vault | Accounts and sessions, scheduled jobs, secrets |
-| External | Instagram Graph API, Groq vision API | Publishing and statistics; image feature extraction |
+| Data              | PostgreSQL with Row Level Security, triggers and SQL functions; Supabase Storage       | Persistence, authorization and business rules                              |
+| Platform services | Supabase Auth, pg_cron, pg_net, Vault                                                  | Accounts and sessions, scheduled jobs, secrets                             |
+| External          | Instagram Graph API, Groq vision API                                                   | Publishing and statistics; image feature extraction                        |
 
 **Why BaaS instead of a custom API server?**
 
@@ -99,12 +99,12 @@ flowchart LR
   timer --- uc10
 ```
 
-| Actor | Use cases |
-|---|---|
-| Shop employee (signed in) | All except "Publish scheduled posts" |
+| Actor                      | Use cases                                                       |
+| -------------------------- | --------------------------------------------------------------- |
+| Shop employee (signed in)  | All except "Publish scheduled posts"                            |
 | Shop employee (no account) | Create, edit, save on device, download or share (uc2–uc6, uc14) |
-| pg_cron timer | Publish scheduled posts (uc10) |
-| Instagram | Receives published posts; supplies media lists and statistics |
+| pg_cron timer              | Publish scheduled posts (uc10)                                  |
+| Instagram                  | Receives published posts; supplies media lists and statistics   |
 
 ## 4. Frontend architecture
 
@@ -307,15 +307,15 @@ sequenceDiagram
 
 ## 7. Security model
 
-| Layer | Mechanism |
-|---|---|
-| Authentication | Supabase Auth (email + password). Every user-facing Edge Function verifies the JWT itself (`userFrom()`). |
-| Data isolation | RLS on every table (`auth.uid() = user_id`). Storage policies limit files to the folder `<user_id>/`. Migration 017 enforces the same rule on stored paths. |
-| Business rules | Migration 020 guard trigger: server-only columns, allowed status transitions, locked `publishing`/`posted` rows. |
-| Secrets | Instagram tokens: column grants hide `access_token` from browser roles. `INSTAGRAM_APP_SECRET` and `GROQ_API_KEY` are function secrets. The scheduler secret and, from migration 021, the function URL are in Vault. Local `supabase/seed.sql` sets the URL to the local function. |
-| Third-party input | Instagram media URLs are only fetched from Instagram/Facebook CDNs, without following redirects, with a size cap. Model output is validated against fixed enums and ranges. |
-| OAuth | A random `state` is checked before the code is exchanged. A missing saved state is rejected. |
-| Verification | 53 pgTAP tests (RLS and rules), 28 Edge Function integration tests, 1 full-stack E2E test, CodeQL, Gitleaks, npm audit. |
+| Layer             | Mechanism                                                                                                                                                                                                                                                                          |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authentication    | Supabase Auth (email + password). Every user-facing Edge Function verifies the JWT itself (`userFrom()`).                                                                                                                                                                          |
+| Data isolation    | RLS on every table (`auth.uid() = user_id`). Storage policies limit files to the folder `<user_id>/`. Migration 017 enforces the same rule on stored paths.                                                                                                                        |
+| Business rules    | Migration 020 guard trigger: server-only columns, allowed status transitions, locked `publishing`/`posted` rows.                                                                                                                                                                   |
+| Secrets           | Instagram tokens: column grants hide `access_token` from browser roles. `INSTAGRAM_APP_SECRET` and `GROQ_API_KEY` are function secrets. The scheduler secret and, from migration 021, the function URL are in Vault. Local `supabase/seed.sql` sets the URL to the local function. |
+| Third-party input | Instagram media URLs are only fetched from Instagram/Facebook CDNs, without following redirects, with a size cap. Model output is validated against fixed enums and ranges.                                                                                                        |
+| OAuth             | A random `state` is checked before the code is exchanged. A missing saved state is rejected.                                                                                                                                                                                       |
+| Verification      | 53 pgTAP tests (RLS and rules), 28 Edge Function integration tests, 1 full-stack E2E test, CodeQL, Gitleaks, npm audit.                                                                                                                                                            |
 
 Known gaps: Instagram tokens are not encrypted at rest, Edge Functions have no rate limiting, CORS
 allows any origin, and some 500 responses still include the internal error text. See the README,

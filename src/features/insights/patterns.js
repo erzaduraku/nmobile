@@ -103,9 +103,13 @@ export function colorPattern(rows, format) {
   if (above.length < MIN_SIDE) return null
   const counts = new Map()
   for (const r of above) {
-    for (const hex of new Set(r.features.dominant_colors)) counts.set(hex, (counts.get(hex) || 0) + 1)
+    for (const hex of new Set(r.features.dominant_colors))
+      counts.set(hex, (counts.get(hex) || 0) + 1)
   }
-  const colors = [...counts.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 4)
+  const colors = [...counts.entries()]
+    .filter(([, n]) => n >= 2)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
     .map(([hex, n]) => ({ hex, n }))
   if (!colors.length) return null
   const where = FORMAT_LABEL[format] || format
@@ -128,8 +132,10 @@ export function templatePattern(rows, format) {
   for (const id of new Set(above.map((r) => r.features.template))) {
     const n = above.filter((r) => r.features.template === id).length
     if (n < 2) continue
-    const gap = n / above.length - below.filter((r) => r.features.template === id).length / below.length
-    if (gap >= MIN_GAP && (!best || gap > best.gap)) best = { id, n, gap, above: above.length, below: below.length }
+    const gap =
+      n / above.length - below.filter((r) => r.features.template === id).length / below.length
+    if (gap >= MIN_GAP && (!best || gap > best.gap))
+      best = { id, n, gap, above: above.length, below: below.length }
   }
   return best ? { ...best, format } : null
 }
@@ -153,10 +159,19 @@ export function themePattern(rows, format) {
   for (const id of new Set(above.map((r) => r.features.theme))) {
     const yes = above.filter((r) => r.features.theme === id)
     if (yes.length < 2) continue
-    const gap = yes.length / above.length - below.filter((r) => r.features.theme === id).length / below.length
+    const gap =
+      yes.length / above.length - below.filter((r) => r.features.theme === id).length / below.length
     if (gap >= MIN_GAP && (!best || gap > best.gap)) {
       const others = rows.filter((r) => themed(r) && r.features.theme !== id)
-      best = { id, n: yes.length, gap, above: above.length, below: below.length, rateYes: accountAverage(yes), rateNo: accountAverage(others) }
+      best = {
+        id,
+        n: yes.length,
+        gap,
+        above: above.length,
+        below: below.length,
+        rateYes: accountAverage(yes),
+        rateNo: accountAverage(others),
+      }
     }
   }
   if (!best || best.rateYes == null || best.rateNo == null) return null

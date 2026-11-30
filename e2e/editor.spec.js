@@ -5,10 +5,13 @@ import { expect, test } from '@playwright/test'
 
 // 8×8 red PNG. Enough for the photo step; the test does not depend on how it is drawn.
 const photo = join(mkdtempSync(join(tmpdir(), 'nmobile-')), 'phone.png')
-writeFileSync(photo, Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAGElEQVR4nGP8z8Dwn4EIwDiqEAYGBob4DAAAnQMD/8s1c0sAAAAASUVORK5CYII=',
-  'base64',
-))
+writeFileSync(
+  photo,
+  Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAGElEQVR4nGP8z8Dwn4EIwDiqEAYGBob4DAAAnQMD/8s1c0sAAAAASUVORK5CYII=',
+    'base64',
+  ),
+)
 
 async function openLocal(page) {
   await page.goto('/')
@@ -26,7 +29,9 @@ async function startFromPhoto(page) {
   await expect(page.getByText('Ndrysho foton')).toBeVisible()
 }
 
-test('the app loads and offers a device-only session when Supabase is not configured', async ({ page }) => {
+test('the app loads and offers a device-only session when Supabase is not configured', async ({
+  page,
+}) => {
   await page.goto('/')
   await expect(page.getByText('Postime për Instagram')).toBeVisible()
   await expect(page.getByText('Hyrja nuk është konfiguruar')).toBeVisible()

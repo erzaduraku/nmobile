@@ -1,11 +1,26 @@
 ﻿{
-    "mssql.intelliSense.enableErrorChecking":  false,
-    "mssql.intelliSense.enableSuggestions":  false,
-    "files.associations":  {
-                               "*.sql":  "postgres"
-                           },
-    "deno.enablePaths":  [
-                             "supabase/functions"
-                         ],
-    "deno.lint":  true
+  "mssql.intelliSense.enableErrorChecking": false,
+  "mssql.intelliSense.enableSuggestions": false,
+  "files.associations": {
+    "*.sql": "postgres"
+  },
+  "deno.enablePaths": ["supabase/functions"],
+  "deno.lint": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnSave": true,
+  "[javascript]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "[javascriptreact]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "[typescript]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "[json]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "[css]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  }
 }

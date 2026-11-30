@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vitest'
-import { MIN_GAP, MIN_SIDE, areaPattern, booleanPatterns, colorPattern, ctaPattern } from './patterns.js'
+import {
+  MIN_GAP,
+  MIN_SIDE,
+  areaPattern,
+  booleanPatterns,
+  colorPattern,
+  ctaPattern,
+} from './patterns.js'
 
 function row(rate, features, reach = 1000) {
   return {
@@ -20,28 +27,36 @@ describe('patterns', () => {
     expect(price.no).toBe(MIN_SIDE)
     expect(price.sentence).toContain('çmim të dukshëm')
 
-    const close = booleanPatterns([
-      ...Array.from({ length: MIN_SIDE }, () => row(0.1, { price_visible: true })),
-      ...Array.from({ length: MIN_SIDE }, () => row(0.1 * (1 - MIN_GAP / 2), { price_visible: false })),
-    ], 'feed')
+    const close = booleanPatterns(
+      [
+        ...Array.from({ length: MIN_SIDE }, () => row(0.1, { price_visible: true })),
+        ...Array.from({ length: MIN_SIDE }, () =>
+          row(0.1 * (1 - MIN_GAP / 2), { price_visible: false }),
+        ),
+      ],
+      'feed',
+    )
     expect(close.find((p) => p.id === 'price_visible')).toBeUndefined()
 
-    const short = booleanPatterns([
-      row(0.2, { price_visible: true }),
-      row(0.2, { price_visible: true }),
-      ...no,
-    ], 'feed')
+    const short = booleanPatterns(
+      [row(0.2, { price_visible: true }), row(0.2, { price_visible: true }), ...no],
+      'feed',
+    )
     expect(short).toEqual([])
   })
 
   test('area pattern compares the product size of the stronger and weaker halves', () => {
-    const rows = [0.02, 0.03, 0.04, 0.1, 0.12, 0.14].map((rate, i) => row(rate, { product_area_pct: i < 3 ? 20 : 70 }))
+    const rows = [0.02, 0.03, 0.04, 0.1, 0.12, 0.14].map((rate, i) =>
+      row(rate, { product_area_pct: i < 3 ? 20 : 70 }),
+    )
     const pattern = areaPattern(rows, 'reel')
     expect(pattern.higher).toBe(true)
     expect(pattern.highArea).toBeGreaterThan(pattern.lowArea)
     expect(pattern.sentence).toContain('Reel')
 
-    const flat = [0.02, 0.03, 0.04, 0.1, 0.12, 0.14].map((rate) => row(rate, { product_area_pct: 40 }))
+    const flat = [0.02, 0.03, 0.04, 0.1, 0.12, 0.14].map((rate) =>
+      row(rate, { product_area_pct: 40 }),
+    )
     expect(areaPattern(flat, 'feed')).toBeNull()
     expect(areaPattern(rows.slice(0, 4), 'feed')).toBeNull()
   })
@@ -63,6 +78,8 @@ describe('patterns', () => {
       row(0.02, { cta_text: 'Bli tani' }),
     ]
     expect(ctaPattern(ctas, 'feed').text).toBe('Na shkruani')
-    expect(ctaPattern([row(0.1, { cta_text: 'Vetëm një' }), row(0.02, { cta_text: 'Tjetër' })], 'feed')).toBeNull()
+    expect(
+      ctaPattern([row(0.1, { cta_text: 'Vetëm një' }), row(0.02, { cta_text: 'Tjetër' })], 'feed'),
+    ).toBeNull()
   })
 })

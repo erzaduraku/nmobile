@@ -8,8 +8,15 @@ describe('post limits', () => {
   })
 
   test('posted time prefers the Instagram timestamp', () => {
-    expect(postedAt({ ig_stats: { timestamp: '2026-02-01T00:00:00Z' }, updated_at: '2026-03-01T00:00:00Z' })).toBe('2026-02-01T00:00:00Z')
-    expect(postedAt({ updated_at: '2026-03-01T00:00:00Z', created_at: '2026-01-01T00:00:00Z' })).toBe('2026-03-01T00:00:00Z')
+    expect(
+      postedAt({
+        ig_stats: { timestamp: '2026-02-01T00:00:00Z' },
+        updated_at: '2026-03-01T00:00:00Z',
+      }),
+    ).toBe('2026-02-01T00:00:00Z')
+    expect(
+      postedAt({ updated_at: '2026-03-01T00:00:00Z', created_at: '2026-01-01T00:00:00Z' }),
+    ).toBe('2026-03-01T00:00:00Z')
   })
 
   test('latestPosted keeps the twenty newest', () => {

@@ -3,7 +3,14 @@
 // The image URL is accepted only from Instagram CDNs. App images are read from the private posts bucket.
 // GROQ_API_KEY is read here and never sent to the browser. A missing key returns { configured: false }.
 import { admin, cors, freshToken, GRAPH, json, userFrom } from '../_shared/common.ts'
-import { analyzeWithGroq, DEFAULT_MODEL, PROMPT_VERSION, PROVIDER, sha256, validateVision } from '../_shared/vision.ts'
+import {
+  analyzeWithGroq,
+  DEFAULT_MODEL,
+  PROMPT_VERSION,
+  PROVIDER,
+  sha256,
+  validateVision,
+} from '../_shared/vision.ts'
 
 function ownsPath(userId: string, path: string) {
   if (!userId || !path || path.includes('..') || path.includes('\\')) return false
@@ -25,12 +32,18 @@ async function readLimited(res: Response, max: number) {
     const { done, value } = await reader.read()
     if (done) break
     total += value.byteLength
-    if (total > max) { await reader.cancel(); return null }
+    if (total > max) {
+      await reader.cancel()
+      return null
+    }
     chunks.push(value)
   }
   const out = new Uint8Array(total)
   let offset = 0
-  for (const chunk of chunks) { out.set(chunk, offset); offset += chunk.byteLength }
+  for (const chunk of chunks) {
+    out.set(chunk, offset)
+    offset += chunk.byteLength
+  }
   return out
 }
 
@@ -39,11 +52,18 @@ const MAX_BYTES = 8_000_000
 
 function allowedCdn(raw: string) {
   let url: URL
-  try { url = new URL(raw) } catch { return null }
+  try {
+    url = new URL(raw)
+  } catch {
+    return null
+  }
   if (url.protocol !== 'https:') return null
   const host = url.hostname.toLowerCase()
-  const ok = host === 'cdninstagram.com' || host.endsWith('.cdninstagram.com')
-    || host === 'fbcdn.net' || host.endsWith('.fbcdn.net')
+  const ok =
+    host === 'cdninstagram.com' ||
+    host.endsWith('.cdninstagram.com') ||
+    host === 'fbcdn.net' ||
+    host.endsWith('.fbcdn.net')
   return ok ? url : null
 }
 
@@ -61,10 +81,16 @@ export const handler = async (req: Request): Promise<Response> => {
 
     if (body.post_id) {
       if (!UUID.test(String(body.post_id))) return json({ error: 'Postimi nuk u gjet.' }, 404)
-      const { data: post, error } = await db.from('posts').select('id,user_id,image_path,ig_media_id').eq('id', body.post_id).maybeSingle()
-      if (error || !post || post.user_id !== user.id) return json({ error: 'Postimi nuk u gjet.' }, 404)
+      const { data: post, error } = await db
+        .from('posts')
+        .select('id,user_id,image_path,ig_media_id')
+        .eq('id', body.post_id)
+        .maybeSingle()
+      if (error || !post || post.user_id !== user.id)
+        return json({ error: 'Postimi nuk u gjet.' }, 404)
       if (!post.image_path) return json({ error: 'Ky postim nuk ka foto të ruajtur.' }, 400)
-      if (!ownsPath(user.id, post.image_path)) return json({ error: 'Fotoja nuk i përket këtij postimi.' }, 400)
+      if (!ownsPath(user.id, post.image_path))
+        return json({ error: 'Fotoja nuk i përket këtij postimi.' }, 400)
       const file = await db.storage.from('posts').download(post.image_path)
       if (file.error || !file.data) return json({ error: 'Fotoja nuk u lexua.' }, 400)
       bytes = new Uint8Array(await file.data.arrayBuffer())
@@ -73,25 +99,36 @@ export const handler = async (req: Request): Promise<Response> => {
       mediaId = post.ig_media_id || null
     } else if (body.media_id) {
       const mediaIdRaw = String(body.media_id)
-      if (!/^[0-9]+$/.test(mediaIdRaw)) return json({ error: 'Postimi i Instagramit nuk u gjet.' }, 404)
-      const { data: acc } = await db.from('instagram_accounts').select('*').eq('user_id', user.id).maybeSingle()
+      if (!/^[0-9]+$/.test(mediaIdRaw))
+        return json({ error: 'Postimi i Instagramit nuk u gjet.' }, 404)
+      const { data: acc } = await db
+        .from('instagram_accounts')
+        .select('*')
+        .eq('user_id', user.id)
+        .maybeSingle()
       if (!acc?.ig_user_id) return json({ error: 'Instagrami nuk është i lidhur.' }, 400)
       const token = await freshToken(acc)
-      const owned = await fetch(`${GRAPH}/${mediaIdRaw}?fields=id,media_url,media_type&access_token=${token}`)
+      const owned = await fetch(
+        `${GRAPH}/${mediaIdRaw}?fields=id,media_url,media_type&access_token=${token}`,
+      )
       const ownedBody = await owned.json().catch(() => ({}))
-      if (!owned.ok || String(ownedBody?.id || '') !== mediaIdRaw) return json({ error: 'Postimi i Instagramit nuk u gjet.' }, 404)
+      if (!owned.ok || String(ownedBody?.id || '') !== mediaIdRaw)
+        return json({ error: 'Postimi i Instagramit nuk u gjet.' }, 404)
       const url = allowedCdn(String(ownedBody.media_url || ''))
       if (!url) return json({ error: 'Fotoja e këtij postimi nuk është e arritshme.' }, 404)
       const r = await fetch(url, { redirect: 'manual' })
-      if (r.status >= 300 && r.status < 400) return json({ error: 'Fotoja e Instagramit nuk u mor.' }, 400)
+      if (r.status >= 300 && r.status < 400)
+        return json({ error: 'Fotoja e Instagramit nuk u mor.' }, 400)
       const type = r.headers.get('content-type') || ''
-      if (!r.ok || !type.startsWith('image/')) return json({ error: 'Fotoja e Instagramit nuk u mor.' }, 400)
+      if (!r.ok || !type.startsWith('image/'))
+        return json({ error: 'Fotoja e Instagramit nuk u mor.' }, 400)
       bytes = await readLimited(r, MAX_BYTES)
       if (!bytes) return json({ error: 'Fotoja është shumë e madhe.' }, 400)
       mediaId = mediaIdRaw
     } else return json({ error: 'Mungon postimi.' }, 400)
 
-    if (!bytes || bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) return json({ error: 'Fotoja është shumë e madhe ose bosh.' }, 400)
+    if (!bytes || bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES)
+      return json({ error: 'Fotoja është shumë e madhe ose bosh.' }, 400)
     const hash = await sha256(bytes)
     const model = Deno.env.get('IMAGE_ANALYSIS_MODEL') || DEFAULT_MODEL
     const link = async (analysisId: string) => {
@@ -100,32 +137,82 @@ export const handler = async (req: Request): Promise<Response> => {
       const conflict = postId ? 'user_id,post_id' : 'user_id,media_id'
       await db.from('post_image_analysis_links').upsert(row, { onConflict: conflict })
     }
-    const { data: cached } = await db.from('post_image_analyses').select('*').eq('user_id', user.id).eq('image_hash', hash).eq('provider', PROVIDER).eq('model', model).eq('prompt_version', PROMPT_VERSION).maybeSingle()
+    const { data: cached } = await db
+      .from('post_image_analyses')
+      .select('*')
+      .eq('user_id', user.id)
+      .eq('image_hash', hash)
+      .eq('provider', PROVIDER)
+      .eq('model', model)
+      .eq('prompt_version', PROMPT_VERSION)
+      .maybeSingle()
     if (cached?.features) {
       await link(cached.id)
-      return json({ configured: true, cached: true, analysis: cached, link: { post_id: postId, media_id: mediaId, analysis_id: cached.id } })
+      return json({
+        configured: true,
+        cached: true,
+        analysis: cached,
+        link: { post_id: postId, media_id: mediaId, analysis_id: cached.id },
+      })
     }
 
     const apiKey = Deno.env.get('GROQ_API_KEY')
     if (!apiKey) return json({ configured: false, cached: false, analysis: null })
 
     const result = await analyzeWithGroq(apiKey, bytes, model)
-    if (result.rateLimit) return json({ configured: true, code: 'rate_limit', error: 'Limiti falas i Groq u arrit. Provo më vonë.' }, 429)
+    if (result.rateLimit)
+      return json(
+        {
+          configured: true,
+          code: 'rate_limit',
+          error: 'Limiti falas i Groq u arrit. Provo më vonë.',
+        },
+        429,
+      )
     const features = result.features ? validateVision(result.features) : null
-    if (!features) return json({ configured: true, code: 'failed', error: 'Analiza e fotos dështoi.' }, 502)
+    if (!features)
+      return json({ configured: true, code: 'failed', error: 'Analiza e fotos dështoi.' }, 502)
 
-    const row = { user_id: user.id, post_id: postId, media_id: mediaId, image_path: imagePath, image_hash: hash, provider: PROVIDER, model, prompt_version: PROMPT_VERSION, features }
+    const row = {
+      user_id: user.id,
+      post_id: postId,
+      media_id: mediaId,
+      image_path: imagePath,
+      image_hash: hash,
+      provider: PROVIDER,
+      model,
+      prompt_version: PROMPT_VERSION,
+      features,
+    }
     const inserted = await db.from('post_image_analyses').insert(row).select('*').maybeSingle()
     if (inserted.error) {
-      const again = await db.from('post_image_analyses').select('*').eq('user_id', user.id).eq('image_hash', hash).eq('provider', PROVIDER).eq('model', model).eq('prompt_version', PROMPT_VERSION).maybeSingle()
+      const again = await db
+        .from('post_image_analyses')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('image_hash', hash)
+        .eq('provider', PROVIDER)
+        .eq('model', model)
+        .eq('prompt_version', PROMPT_VERSION)
+        .maybeSingle()
       if (again.data) {
         await link(again.data.id)
-        return json({ configured: true, cached: true, analysis: again.data, link: { post_id: postId, media_id: mediaId, analysis_id: again.data.id } })
+        return json({
+          configured: true,
+          cached: true,
+          analysis: again.data,
+          link: { post_id: postId, media_id: mediaId, analysis_id: again.data.id },
+        })
       }
       return json({ configured: true, code: 'failed', error: 'Analiza nuk u ruajt.' }, 500)
     }
     await link(inserted.data.id)
-    return json({ configured: true, cached: false, analysis: inserted.data, link: { post_id: postId, media_id: mediaId, analysis_id: inserted.data.id } })
+    return json({
+      configured: true,
+      cached: false,
+      analysis: inserted.data,
+      link: { post_id: postId, media_id: mediaId, analysis_id: inserted.data.id },
+    })
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : 'Analiza dështoi.' }, 500)
   }

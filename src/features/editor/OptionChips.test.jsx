@@ -15,12 +15,17 @@ function mount(element) {
   act(() => root.render(element))
   return {
     host,
-    unmount() { act(() => root.unmount()); host.remove() },
+    unmount() {
+      act(() => root.unmount())
+      host.remove()
+    },
   }
 }
 
 function click(el) {
-  act(() => { el.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+  act(() => {
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  })
 }
 
 function type(el, value) {
@@ -31,11 +36,23 @@ function type(el, value) {
   })
 }
 
-const findButton = (host, text) => [...host.querySelectorAll('button')].find((b) => b.textContent.trim() === text)
-const dialog = (host, title) => [...host.querySelectorAll('div')].find((el) => el.classList.contains('font-extrabold') && el.textContent === title)?.parentElement
+const findButton = (host, text) =>
+  [...host.querySelectorAll('button')].find((b) => b.textContent.trim() === text)
+const dialog = (host, title) =>
+  [...host.querySelectorAll('div')].find(
+    (el) => el.classList.contains('font-extrabold') && el.textContent === title,
+  )?.parentElement
 
-function Harness({ field = 'capacity', initialValue = '', multiple = false, onValue, persistent = false }) {
-  const [sets, setSets] = useState(() => (persistent ? loadOptionSets() : JSON.parse(JSON.stringify(loadOptionSets()))))
+function Harness({
+  field = 'capacity',
+  initialValue = '',
+  multiple = false,
+  onValue,
+  persistent = false,
+}) {
+  const [sets, setSets] = useState(() =>
+    persistent ? loadOptionSets() : JSON.parse(JSON.stringify(loadOptionSets())),
+  )
   const [value, setValue] = useState(initialValue)
   const save = (list) => {
     setSets((current) => {
@@ -44,15 +61,30 @@ function Harness({ field = 'capacity', initialValue = '', multiple = false, onVa
       return next
     })
   }
-  const pick = (next, o) => { setValue(next); onValue?.(next, o) }
-  return <OptionChips label={field} options={sets[field]} value={value} multiple={multiple} onPick={pick} onSave={save} />
+  const pick = (next, o) => {
+    setValue(next)
+    onValue?.(next, o)
+  }
+  return (
+    <OptionChips
+      label={field}
+      options={sets[field]}
+      value={value}
+      multiple={multiple}
+      onPick={pick}
+      onSave={save}
+    />
+  )
 }
 
 function openManager(host) {
   click(findButton(host, 'Add'))
 }
 
-beforeEach(() => { localStorage.clear(); document.body.innerHTML = '' })
+beforeEach(() => {
+  localStorage.clear()
+  document.body.innerHTML = ''
+})
 
 describe('OptionChips', () => {
   test('chips select a value and have no delete control', () => {
@@ -86,14 +118,17 @@ describe('OptionChips', () => {
     const input = view.host.querySelector('input')
     const add = () => click(findButton(view.host, 'Shto'))
 
-    type(input, '2TB'); add()
+    type(input, '2TB')
+    add()
     expect(findButton(view.host, '2TB')).toBeUndefined()
     expect(input.value).toBe('')
 
-    type(input, '256 gb'); add()
+    type(input, '256 gb')
+    add()
     expect(view.host.querySelector('[role="status"]').textContent).toMatch(/ekziston/)
 
-    type(input, '   '); add()
+    type(input, '   ')
+    add()
     expect(view.host.querySelector('[role="status"]').textContent).toMatch(/zbrazët/)
 
     click(findButton(view.host, 'Anulo'))

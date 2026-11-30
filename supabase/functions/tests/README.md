@@ -5,15 +5,15 @@ These tests call the real request handler of each Edge Function (`<function>/han
 are real. Only the external services (Instagram Graph API, Groq) are replaced, through `mockExternal()`
 in `helpers.ts`. An unexpected external call fails the test.
 
-| File | Covers |
-|---|---|
-| `instagram-publish.test.ts` | Login required, input validation, another user's post, server-side result, no second publish, parallel calls, rollback on failure, scheduled rows |
-| `instagram-scheduler.test.ts` | Vault secret check, due vs. future rows, recovery of interrupted rows, missing Instagram account |
-| `analyze-post-image.test.ts` | Login and ownership, id validation, Instagram CDN allow-list, model-output validation, hash cache, missing key, rate limit |
-| `instagram-auth.test.ts` | OAuth code exchange (success and failure), token never readable from the browser, refresh endpoint restricted to the service role |
-| `instagram-media.test.ts` | Login required, anon key rejected, not connected, feed mock, deleted flag only on the caller row |
-| `instagram-insights.test.ts` | Login required, not connected, statistics stored on the caller row only |
-| `instagram-permalink.test.ts` | Login required, not connected, permalink stored on the caller row only |
+| File                          | Covers                                                                                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `instagram-publish.test.ts`   | Login required, input validation, another user's post, server-side result, no second publish, parallel calls, rollback on failure, scheduled rows |
+| `instagram-scheduler.test.ts` | Vault secret check, due vs. future rows, recovery of interrupted rows, missing Instagram account                                                  |
+| `analyze-post-image.test.ts`  | Login and ownership, id validation, Instagram CDN allow-list, model-output validation, hash cache, missing key, rate limit                        |
+| `instagram-auth.test.ts`      | OAuth code exchange (success and failure), token never readable from the browser, refresh endpoint restricted to the service role                 |
+| `instagram-media.test.ts`     | Login required, anon key rejected, not connected, feed mock, deleted flag only on the caller row                                                  |
+| `instagram-insights.test.ts`  | Login required, not connected, statistics stored on the caller row only                                                                           |
+| `instagram-permalink.test.ts` | Login required, not connected, permalink stored on the caller row only                                                                            |
 
 ## Run locally
 

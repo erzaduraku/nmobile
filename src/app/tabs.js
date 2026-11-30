@@ -1,4 +1,13 @@
-import { Camera, LayoutTemplate, Palette, PenLine, Send, History, Home, Settings } from 'lucide-react'
+import {
+  Camera,
+  LayoutTemplate,
+  Palette,
+  PenLine,
+  Send,
+  History,
+  Home,
+  Settings,
+} from 'lucide-react'
 
 // Bottom tab bar definition (order = the guided flow)
 export const TABS = [

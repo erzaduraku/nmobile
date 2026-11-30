@@ -16,7 +16,9 @@
     "test:e2e": "playwright test",
     "test:e2e:supabase": "playwright test --config playwright.supabase.config.js",
     "test:functions": "deno test --allow-all supabase/functions/tests/",
-    "test:db": "npx supabase@3.4.0 test db"
+    "test:db": "npx supabase@3.4.0 test db",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.0",
@@ -45,6 +47,7 @@
     "jsdom": "^31.0.1",
     "playwright": "^1.64.1",
     "postcss": "^8.5.30",
+    "prettier": "^3.10.1",
     "sharp": "^0.35.5",
     "tailwindcss": "^3.4.19",
     "vite": "^6.4.5",

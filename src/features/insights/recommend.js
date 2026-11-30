@@ -7,7 +7,8 @@ import { discountFromPrices } from './discount.js'
 
 const templateName = (id) => TEMPLATES.find((t) => t.id === id)?.name || id
 
-export const INSUFFICIENT = 'Nuk ka mjaft postime me statistika për një rekomandim. Duhet e njëjta formë (Postim, Reel ose Story) me të paktën 3 postime që e kanë tiparin dhe 3 që s’e kanë.'
+export const INSUFFICIENT =
+  'Nuk ka mjaft postime me statistika për një rekomandim. Duhet e njëjta formë (Postim, Reel ose Story) me të paktën 3 postime që e kanë tiparin dhe 3 që s’e kanë.'
 
 function fromPatterns(bucket) {
   const items = []
@@ -19,7 +20,9 @@ function fromPatterns(bucket) {
         format: p.format,
         direction: p.better ? 'show' : 'hide',
         title: p.better ? 'Çmimi i dukshëm' : 'Çmimi në dizajn',
-        detail: p.better ? 'Postimet me çmim të shkruar patën angazhim më të lartë.' : 'Postimet pa çmim të shkruar patën angazhim më të lartë.',
+        detail: p.better
+          ? 'Postimet me çmim të shkruar patën angazhim më të lartë.'
+          : 'Postimet pa çmim të shkruar patën angazhim më të lartë.',
         reason: p.sentence,
         kind: p.better ? 'keep' : 'test',
         apply: null,
@@ -128,29 +131,47 @@ function fromPatterns(bucket) {
 
 export function adviceItems(report) {
   if (!report) return []
-  return ['feed', 'reel', 'story'].flatMap((f) => fromPatterns({ format: f, ...(report.byFormat?.[f] || { patterns: [] }) }))
+  return ['feed', 'reel', 'story'].flatMap((f) =>
+    fromPatterns({ format: f, ...(report.byFormat?.[f] || { patterns: [] }) }),
+  )
 }
 
 function tune(item, draft) {
   if (item.id === 'badge') {
-    const calc = discountFromPrices(draft?.extra?.oldPrice ?? draft?.oldPrice, draft?.price, draft?.offer)
+    const calc = discountFromPrices(
+      draft?.extra?.oldPrice ?? draft?.oldPrice,
+      draft?.price,
+      draft?.offer,
+    )
     if (String(draft?.offer || '').trim()) return item
     if (!calc.shown) return null
-    return { ...item, kind: 'change', apply: { offer: `-${Math.round(calc.discount)}%` }, detail: `Zbritja e llogaritur nga çmimet është ${Math.round(calc.discount)}%. Nuk është një shifër e shpikur.` }
+    return {
+      ...item,
+      kind: 'change',
+      apply: { offer: `-${Math.round(calc.discount)}%` },
+      detail: `Zbritja e llogaritur nga çmimet është ${Math.round(calc.discount)}%. Nuk është një shifër e shpikur.`,
+    }
   }
   if (item.id === 'price' && item.direction === 'show') {
-    if (String(draft?.price || '').trim()) return { ...item, kind: 'keep', detail: 'Çmimi është i shkruar. Mbaje të dukshëm.' }
+    if (String(draft?.price || '').trim())
+      return { ...item, kind: 'keep', detail: 'Çmimi është i shkruar. Mbaje të dukshëm.' }
     return { ...item, kind: 'change', detail: 'Shkruaj çmimin te Detajet. Nuk vendoset vetë.' }
   }
-  if (item.id === 'template' && draft?.template === item.apply?.tpl) return { ...item, kind: 'keep', apply: null, detail: 'Ky shabllon është tashmë i zgjedhur.' }
-  if (item.id === 'theme' && draft?.theme === item.apply?.theme) return { ...item, kind: 'keep', apply: null, detail: 'Kjo temë është tashmë e zgjedhur.' }
-  if (item.id === 'cta' && String(draft?.cta || '').trim() === item.apply?.cta) return { ...item, kind: 'keep', apply: null, detail: 'Ky tekst është tashmë te butoni.' }
+  if (item.id === 'template' && draft?.template === item.apply?.tpl)
+    return { ...item, kind: 'keep', apply: null, detail: 'Ky shabllon është tashmë i zgjedhur.' }
+  if (item.id === 'theme' && draft?.theme === item.apply?.theme)
+    return { ...item, kind: 'keep', apply: null, detail: 'Kjo temë është tashmë e zgjedhur.' }
+  if (item.id === 'cta' && String(draft?.cta || '').trim() === item.apply?.cta)
+    return { ...item, kind: 'keep', apply: null, detail: 'Ky tekst është tashmë te butoni.' }
   if (item.id === 'cta' && !item.apply?.cta) return null
   return item
 }
 
 function bucketReady(bucket) {
-  return Boolean(bucket && (bucket.patterns?.length || bucket.template || bucket.theme || bucket.cta || bucket.area))
+  return Boolean(
+    bucket &&
+    (bucket.patterns?.length || bucket.template || bucket.theme || bucket.cta || bucket.area),
+  )
 }
 
 export function designAdvice(draft, report) {
@@ -158,12 +179,25 @@ export function designAdvice(draft, report) {
   const category = categoryFromName(draft?.model)
   const exact = category ? report?.byCategory?.[format]?.[category] : null
   const exactReady = bucketReady(exact)
-  const bucket = exactReady ? exact : (report?.byFormat?.[format] || { patterns: [] })
+  const bucket = exactReady ? exact : report?.byFormat?.[format] || { patterns: [] }
   const scope = exactReady ? 'category' : 'format'
-  const items = fromPatterns({ format, ...bucket }).map((item) => tune({ ...item, scope, category: exactReady ? category : null, sampleSize: item.sampleSize ?? bucket.count ?? null }, draft)).filter(Boolean)
-  const note = !exactReady && category
-    ? `Nuk ka mjaft postime të kategorisë për një model të veçantë. Këto vijnë nga të gjitha postimet e këtij formati (${bucket.count || 0}).`
-    : null
+  const items = fromPatterns({ format, ...bucket })
+    .map((item) =>
+      tune(
+        {
+          ...item,
+          scope,
+          category: exactReady ? category : null,
+          sampleSize: item.sampleSize ?? bucket.count ?? null,
+        },
+        draft,
+      ),
+    )
+    .filter(Boolean)
+  const note =
+    !exactReady && category
+      ? `Nuk ka mjaft postime të kategorisë për një model të veçantë. Këto vijnë nga të gjitha postimet e këtij formati (${bucket.count || 0}).`
+      : null
   if (!items.length) return { ready: false, message: INSUFFICIENT, items: [], scope, note }
   return { ready: true, message: null, items, scope, note }
 }

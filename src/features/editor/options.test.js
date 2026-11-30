@@ -1,16 +1,36 @@
 import { beforeEach, describe, expect, test } from 'vitest'
-import { addToOptions, loadOptionSets, optionKey, optionText, removeFromOptions, sameOption, saveOptionSets } from './options.js'
+import {
+  addToOptions,
+  loadOptionSets,
+  optionKey,
+  optionText,
+  removeFromOptions,
+  sameOption,
+  saveOptionSets,
+} from './options.js'
 
 class MemoryStorage {
-  constructor() { this.map = new Map() }
-  getItem(k) { return this.map.has(k) ? this.map.get(k) : null }
-  setItem(k, v) { this.map.set(k, String(v)) }
-  removeItem(k) { this.map.delete(k) }
-  clear() { this.map.clear() }
+  constructor() {
+    this.map = new Map()
+  }
+  getItem(k) {
+    return this.map.has(k) ? this.map.get(k) : null
+  }
+  setItem(k, v) {
+    this.map.set(k, String(v))
+  }
+  removeItem(k) {
+    this.map.delete(k)
+  }
+  clear() {
+    this.map.clear()
+  }
 }
 globalThis.localStorage = new MemoryStorage()
 
-beforeEach(() => { localStorage.clear() })
+beforeEach(() => {
+  localStorage.clear()
+})
 
 describe('option helpers', () => {
   test('option keys ignore case and all spaces', () => {
@@ -41,7 +61,9 @@ describe('option helpers', () => {
 
   test('applies an input transform before validating', () => {
     const sets = loadOptionSets()
-    const added = addToOptions(sets, 'spec.ram', ' 18 gb ', (s) => s.toUpperCase().replace(' GB', 'GB'))
+    const added = addToOptions(sets, 'spec.ram', ' 18 gb ', (s) =>
+      s.toUpperCase().replace(' GB', 'GB'),
+    )
     expect(added.ok).toBe(true)
     expect(added.sets['spec.ram'].at(-1)).toBe('18GB')
 

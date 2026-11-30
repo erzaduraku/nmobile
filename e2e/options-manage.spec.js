@@ -4,10 +4,13 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 
 const photo = join(mkdtempSync(join(tmpdir(), 'nmobile-')), 'phone.png')
-writeFileSync(photo, Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAGElEQVR4nGP8z8Dwn4EIwDiqEAYGBob4DAAAnQMD/8s1c0sAAAAASUVORK5CYII=',
-  'base64',
-))
+writeFileSync(
+  photo,
+  Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAGElEQVR4nGP8z8Dwn4EIwDiqEAYGBob4DAAAnQMD/8s1c0sAAAAASUVORK5CYII=',
+    'base64',
+  ),
+)
 
 test('option lists are managed from + Add and saved only on confirm', async ({ page }) => {
   await page.goto('/')

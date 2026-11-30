@@ -20,9 +20,37 @@ export const ENUMS = {
   text_prominence: ['high', 'medium', 'low', 'unknown'],
 }
 
-export const BOOLS = ['product_recognizable', 'multiple_products', 'price_visible', 'old_and_new_price', 'discount_badge', 'cta_visible', 'specs_visible', 'contact_visible', 'overcrowded', 'logo_visible']
-export const TEXTS = ['product_name', 'price', 'old_price', 'currency', 'discount_label', 'cta_text', 'promo_text', 'specs_text', 'contact_text', 'brand_text']
-export const CONFIDENCE = ['confidence_category', 'confidence_price', 'confidence_discount', 'confidence_cta', 'confidence_visibility']
+export const BOOLS = [
+  'product_recognizable',
+  'multiple_products',
+  'price_visible',
+  'old_and_new_price',
+  'discount_badge',
+  'cta_visible',
+  'specs_visible',
+  'contact_visible',
+  'overcrowded',
+  'logo_visible',
+]
+export const TEXTS = [
+  'product_name',
+  'price',
+  'old_price',
+  'currency',
+  'discount_label',
+  'cta_text',
+  'promo_text',
+  'specs_text',
+  'contact_text',
+  'brand_text',
+]
+export const CONFIDENCE = [
+  'confidence_category',
+  'confidence_price',
+  'confidence_discount',
+  'confidence_cta',
+  'confidence_visibility',
+]
 
 const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
 
@@ -39,7 +67,13 @@ export function normalizeHex(value) {
   const s = String(value || '').trim()
   if (!HEX.test(s)) return null
   const h = s.slice(1)
-  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h
+  const full =
+    h.length === 3
+      ? h
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : h
   return '#' + full.toUpperCase()
 }
 
@@ -81,7 +115,10 @@ export function validateVision(raw) {
   for (const k of TEXTS) out[k] = k === 'currency' ? currencyOrNull(raw[k]) : textOrNull(raw[k])
   for (const k of CONFIDENCE) out[k] = confidenceOrNull(raw[k])
   const area = raw.product_area_pct
-  out.product_area_pct = typeof area === 'number' && Number.isFinite(area) && area >= 0 && area <= 100 ? Math.round(area) : null
+  out.product_area_pct =
+    typeof area === 'number' && Number.isFinite(area) && area >= 0 && area <= 100
+      ? Math.round(area)
+      : null
   const colors = Array.isArray(raw.dominant_colors) ? raw.dominant_colors : []
   const seen = new Set()
   for (const c of colors) {
@@ -94,20 +131,27 @@ export function validateVision(raw) {
 
 /** Cached row for the same image bytes, provider, model and prompt. */
 export function cacheHit(rows, key) {
-  return (rows || []).find((r) => r
-    && r.image_hash === key.hash
-    && r.provider === key.provider
-    && r.model === key.model
-    && r.prompt_version === key.promptVersion
-    && r.features
-    && typeof r.features === 'object'
-    && !Array.isArray(r.features)) || null
+  return (
+    (rows || []).find(
+      (r) =>
+        r &&
+        r.image_hash === key.hash &&
+        r.provider === key.provider &&
+        r.model === key.model &&
+        r.prompt_version === key.promptVersion &&
+        r.features &&
+        typeof r.features === 'object' &&
+        !Array.isArray(r.features),
+    ) || null
+  )
 }
 
 /** A provider response may be shown only when it carries a real feature object. */
 export function visionOutcome(res) {
-  if (!res || res.configured === false) return { claims: false, reason: 'unconfigured', features: null }
-  if (res.code === 'rate_limit' || res.status === 429) return { claims: false, reason: 'rate_limit', features: null }
+  if (!res || res.configured === false)
+    return { claims: false, reason: 'unconfigured', features: null }
+  if (res.code === 'rate_limit' || res.status === 429)
+    return { claims: false, reason: 'rate_limit', features: null }
   if (res.code === 'failed' || res.error) return { claims: false, reason: 'failed', features: null }
   const features = validateVision(res.features ?? res.analysis?.features)
   if (!features) return { claims: false, reason: 'failed', features: null }

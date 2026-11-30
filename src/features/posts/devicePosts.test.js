@@ -3,11 +3,20 @@ import { MAX_DRAFTS } from './limits.js'
 import { LOCAL_LIST_CAP, nextLocalPosts, postsForView, restoreTarget } from './devicePosts.js'
 
 const uid = 'user-1'
-const row = (id, extra) => ({ id, status: 'draft', model: id, updated_at: '2026-05-01T00:00:00Z', created_at: '2026-05-01T00:00:00Z', ...extra })
+const row = (id, extra) => ({
+  id,
+  status: 'draft',
+  model: id,
+  updated_at: '2026-05-01T00:00:00Z',
+  created_at: '2026-05-01T00:00:00Z',
+  ...extra,
+})
 
 describe('local drafts', () => {
   test('a new draft is stored first and the oldest draft past the cap is dropped', () => {
-    const existing = Array.from({ length: MAX_DRAFTS }, (_, i) => row('d' + i, { updated_at: `2026-05-0${i + 1}T00:00:00Z` }))
+    const existing = Array.from({ length: MAX_DRAFTS }, (_, i) =>
+      row('d' + i, { updated_at: `2026-05-0${i + 1}T00:00:00Z` }),
+    )
     const saved = row('fresh', { model: 'iPhone 13', updated_at: '2026-06-01T00:00:00Z' })
     const next = nextLocalPosts(existing, saved)
     expect(next[0]).toMatchObject({ id: 'fresh', model: 'iPhone 13', status: 'draft' })
@@ -29,15 +38,22 @@ describe('local drafts', () => {
     const next = nextLocalPosts([...posted, ...drafts], row('new'))
     expect(next.filter((p) => p.status === 'posted')).toHaveLength(10)
     expect(next.filter((p) => p.status === 'draft')).toHaveLength(MAX_DRAFTS)
-    const many = Array.from({ length: LOCAL_LIST_CAP + 5 }, (_, i) => row('x' + i, { status: 'exported' }))
+    const many = Array.from({ length: LOCAL_LIST_CAP + 5 }, (_, i) =>
+      row('x' + i, { status: 'exported' }),
+    )
     expect(nextLocalPosts(many, row('y', { status: 'exported' }))).toHaveLength(LOCAL_LIST_CAP)
   })
 })
 
 describe('local and remote sync', () => {
   test('pending device drafts are shown until the server has that id', () => {
-    const local = [row('pending', { pending: uid, model: 'Vetëm këtu' }), row('other', { pending: 'someone-else' })]
-    const server = [row('remote', { status: 'posted', model: 'Në server', updated_at: '2026-06-02T00:00:00Z' })]
+    const local = [
+      row('pending', { pending: uid, model: 'Vetëm këtu' }),
+      row('other', { pending: 'someone-else' }),
+    ]
+    const server = [
+      row('remote', { status: 'posted', model: 'Në server', updated_at: '2026-06-02T00:00:00Z' }),
+    ]
     const view = postsForView({ userId: uid, server, local })
     expect(view.map((p) => p.id)).toEqual(['remote', 'pending'])
   })
@@ -51,9 +67,17 @@ describe('local and remote sync', () => {
   })
 
   test('offline mode hides rows that belong to an account, and a failed load keeps the device copy', () => {
-    const local = [row('mine'), row('queued', { pending: uid }), row('gone', { ig_deleted_at: '2026-06-01T00:00:00Z' })]
+    const local = [
+      row('mine'),
+      row('queued', { pending: uid }),
+      row('gone', { ig_deleted_at: '2026-06-01T00:00:00Z' }),
+    ]
     expect(postsForView({ local }).map((p) => p.id)).toEqual(['mine'])
-    expect(postsForView({ failed: true, local }).map((p) => p.id).sort()).toEqual(['mine', 'queued'])
+    expect(
+      postsForView({ failed: true, local })
+        .map((p) => p.id)
+        .sort(),
+    ).toEqual(['mine', 'queued'])
   })
 
   test('instagram-deleted rows stay hidden when they come from the server', () => {
@@ -65,18 +89,33 @@ describe('local and remote sync', () => {
 describe('restoreTarget', () => {
   test('a draft reopens on the same id and storage paths', () => {
     const target = restoreTarget({
-      id: 'draft-1', status: 'draft', image_path: 'u/a.jpg', photo_path: 'u/p.jpg', photo2_path: null,
+      id: 'draft-1',
+      status: 'draft',
+      image_path: 'u/a.jpg',
+      photo_path: 'u/p.jpg',
+      photo2_path: null,
     })
     expect(target).toMatchObject({
       status: 'draft',
       editInPlace: true,
       id: 'draft-1',
-      paths: { image_path: 'u/a.jpg', photo_path: 'u/p.jpg', photo2_path: null, photo_orig_path: null },
+      paths: {
+        image_path: 'u/a.jpg',
+        photo_path: 'u/p.jpg',
+        photo2_path: null,
+        photo_orig_path: null,
+      },
     })
   })
 
   test('a published post is restored as new work, and a pending draft uploads again', () => {
-    const posted = restoreTarget({ id: 'pub', status: 'posted', ig_media_id: 'm1', image_path: 'u/a.jpg', photo_path: 'u/p.jpg' })
+    const posted = restoreTarget({
+      id: 'pub',
+      status: 'posted',
+      ig_media_id: 'm1',
+      image_path: 'u/a.jpg',
+      photo_path: 'u/p.jpg',
+    })
     expect(posted.editInPlace).toBe(false)
     expect(posted.id).toBeNull()
     expect(posted.paths).toEqual({})
@@ -86,6 +125,8 @@ describe('restoreTarget', () => {
     expect(pending.id).toBe('local')
     expect(pending.paths).toEqual({})
 
-    expect(restoreTarget({ id: 'exp', status: 'exported', image_path: 'u/e.jpg' }).editInPlace).toBe(true)
+    expect(
+      restoreTarget({ id: 'exp', status: 'exported', image_path: 'u/e.jpg' }).editInPlace,
+    ).toBe(true)
   })
 })
