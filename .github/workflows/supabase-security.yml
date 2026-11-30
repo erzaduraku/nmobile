@@ -5,6 +5,14 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    paths:
+      - 'supabase/**'
+      - 'src/**'
+      - 'e2e/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'playwright.supabase.config.js'
+      - '.github/workflows/supabase-security.yml'
   workflow_dispatch:
 
 permissions:
