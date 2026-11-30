@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ownsStoragePath } from './storagePath.js'
-import { oauthStateOk } from '../instagram/oauthState.js'
+import { encodeOAuthState, oauthStateOk } from '../instagram/oauthState.js'
 import { needsInstagramPublish } from '../instagram/publishGuard.js'
 
 const uid = '11111111-1111-4111-8111-111111111111'
@@ -14,6 +14,15 @@ test('oauth state is accepted only when it matches the saved value', () => {
   assert.equal(oauthStateOk('', 'abc'), false)
   assert.equal(oauthStateOk('abc', 'other'), false)
   assert.equal(oauthStateOk('abc', ''), false)
+})
+
+test('oauth state stored as a digest matches the value Instagram echoes', async () => {
+  const digest = await encodeOAuthState('abc')
+  assert.notEqual(digest, 'abc')
+  assert.equal(digest, await encodeOAuthState('abc#_'))
+  assert.equal(oauthStateOk(digest, await encodeOAuthState('abc#_')), true)
+  assert.equal(oauthStateOk(digest, await encodeOAuthState('other')), false)
+  assert.equal(oauthStateOk(null, await encodeOAuthState('abc')), false)
 })
 
 test('a storage path is owned only when it starts with that user id', () => {
