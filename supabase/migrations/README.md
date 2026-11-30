@@ -31,4 +31,6 @@ Run each file once, in order, in the Supabase dashboard: **SQL Editor → New qu
 - `018_analysis_links.sql` – links one cached analysis to each post or Instagram media that asked for it. A second post does not replace the first post id on the feature row.
 - `019_recommendation_snapshots.sql` – recommendation history. Insert and select are limited to the owner. The same algorithm version does not insert the same snapshot twice; a new version keeps the old rows.
 
+- `020_post_rules.sql` – the database enforces the posts rules for browser roles: Instagram and scheduler columns are server-only, only allowed status changes, `publishing`/`posted` rows are locked, one limit rule (`post_limit`, `posts_over_limit`) shared by the app, the scheduler and the 013/014 triggers. Tests: `supabase/tests/database/post_rules.test.sql` (`supabase test db`).
+
 Run 016 through 019 in order if they are not already applied. Do not edit 001–017. Deploy `analyze-post-image` after 016 and 018, and set `GROQ_API_KEY` (optional `IMAGE_ANALYSIS_MODEL`) with `supabase secrets set`. That key is not a Vite variable.

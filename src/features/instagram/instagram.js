@@ -66,8 +66,10 @@ export async function getInstagramAccount() {
   return data
 }
 export async function disconnectInstagram(uid) { await supabase.from('instagram_accounts').delete().eq('user_id', uid) }
-export async function publishToInstagram(jpegDataUrl, caption, type) {
-  return invokeFn('instagram-publish', { image: jpegDataUrl, caption, type })
+// The row (caption, type, final JPEG in image_path) must already be saved on the server.
+// The function publishes it and stores status, ig_media_id and ig_permalink itself.
+export async function publishToInstagram(postId) {
+  return invokeFn('instagram-publish', { post_id: postId })
 }
 // Gjen linqet e postimeve të publikuara (serveri përdor tokenin; shfletuesi merr vetëm linqet)
 export async function findPermalinks(items) {

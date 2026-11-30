@@ -6,6 +6,7 @@ const env = { ...process.env, VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' 
 
 export default defineConfig({
   testDir: 'e2e',
+  testIgnore: 'backend/**', // full-stack tests: playwright.supabase.config.js
   timeout: 60_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,

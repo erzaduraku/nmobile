@@ -23,10 +23,10 @@ export { MAX_DRAFTS, MAX_POSTED }
 
 /* Before draft `id` is saved: removes the user's oldest drafts (by created_at) beyond MAX_DRAFTS,
    files first, then rows, so no Storage file is left without its row. */
-async function pruneDrafts(uid, id) { await pruneOldest(uid, id, 'draft', 'created_at', MAX_DRAFTS) }
+async function pruneDrafts(uid, id) { await pruneOldest(uid, id, 'draft') }
 /* Same for published posts: keeps the MAX_POSTED newest (by updated_at = when it was posted;
    posted rows are final). Only app rows and their photos are removed, never anything on Instagram. */
-async function prunePosted(uid, id) { await pruneOldest(uid, id, 'posted', 'updated_at', MAX_POSTED) }
+async function prunePosted(uid, id) { await pruneOldest(uid, id, 'posted') }
 /* Planned post: new time (also retries a failed one). Only rows not yet being published can change. */
 export async function reschedulePost(id, at) {
   const { error } = await supabase.from('posts').update({ status: 'scheduled', scheduled_at: at, schedule_error: null, updated_at: new Date().toISOString() }).eq('id', id).in('status', ['scheduled', 'failed'])
@@ -38,12 +38,11 @@ export async function cancelSchedule(uid, id) {
   const { error } = await supabase.from('posts').update({ status: 'draft', scheduled_at: null, schedule_error: null, updated_at: new Date().toISOString() }).eq('id', id).in('status', ['scheduled', 'failed'])
   if (error) throw error
 }
-async function pruneOldest(uid, id, status, orderCol, max) {
-  const { data, error } = await supabase.from('posts').select(['id', ...FILE_COLS].join(', '))
-    .eq('user_id', uid).eq('status', status).neq('id', id).order(orderCol, { ascending: false })
-  if (error || !data) return
-  const old = data.slice(max - 1) // room for the row being saved
-  if (!old.length) return
+// Which rows are over the limit is decided by the database (posts_over_limit, migration 020), the same
+// rule the scheduler and the safety-net triggers use. The app removes the files first, then the rows.
+async function pruneOldest(uid, id, status) {
+  const { data: old, error } = await supabase.rpc('posts_over_limit', { p_status: status, p_keep: id })
+  if (error || !old?.length) return
   const files = old.flatMap(filesOf)
   if (files.length) await supabase.storage.from('posts').remove(files)
   await supabase.from('posts').delete().in('id', old.map((p) => p.id))

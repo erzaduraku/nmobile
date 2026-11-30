@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { MAX_DRAFTS } from './limits.js'
+import { MAX_DRAFTS, MAX_POSTED } from './limits.js'
 
 const store = vi.hoisted(() => ({ posts: [], files: new Map(), failUpsert: false }))
 
@@ -56,6 +56,15 @@ function query() {
 
 const supabase = vi.hoisted(() => ({
   from() { return query() },
+  // Same rule as public.posts_over_limit (migration 020): rows beyond the limit, room for p_keep.
+  async rpc(name, { p_status, p_keep }) {
+    if (name !== 'posts_over_limit') return { data: null, error: new Error('unknown rpc ' + name) }
+    const max = p_status === 'draft' ? MAX_DRAFTS : MAX_POSTED
+    const col = p_status === 'draft' ? 'created_at' : 'updated_at'
+    const rows = store.posts.filter((r) => r.status === p_status && r.id !== p_keep)
+      .sort((a, b) => String(b[col] ?? '').localeCompare(String(a[col] ?? '')))
+    return { data: rows.slice(max - 1).map((r) => ({ ...r })), error: null }
+  },
   storage: {
     from() {
       return {
