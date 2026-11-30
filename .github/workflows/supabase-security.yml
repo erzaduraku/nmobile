@@ -5,6 +5,14 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    paths:
+      - "supabase/**"
+      - "src/**"
+      - "e2e/**"
+      - "package.json"
+      - "package-lock.json"
+      - "playwright.supabase.config.js"
+      - ".github/workflows/supabase-security.yml"
   workflow_dispatch:
 
 permissions:
@@ -20,40 +28,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Check out the code
-        uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v7
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
 
-      - name: Set up Deno
-        uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
-
       - name: Install dependencies
         run: npm ci
 
-      - name: Install the Supabase CLI
-        run: npm install -g supabase@3.4.0
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.1.4
 
       - name: Start local Supabase
         run: supabase start
-
-      - name: Export local Supabase credentials
-        run: |
-          set -euo pipefail
-          eval "$(supabase status -o env | grep -E '^[A-Z0-9_]+=')"
-          {
-            echo "SUPABASE_URL=${API_URL}"
-            echo "SUPABASE_ANON_KEY=${ANON_KEY}"
-            echo "SUPABASE_SERVICE_ROLE_KEY=${SERVICE_ROLE_KEY}"
-          } >> "$GITHUB_ENV"
-          secret="$(docker exec supabase_db_nmobile psql -U postgres -tAc "select decrypted_secret from vault.decrypted_secrets where name = 'instagram_scheduler_secret'")"
-          echo "SCHEDULER_SECRET=${secret}" >> "$GITHUB_ENV"
 
       - name: Database schema lint
         run: supabase db lint --fail-on error
@@ -64,13 +62,31 @@ jobs:
       - name: Database tests
         run: supabase test db
 
-      - name: Edge Function tests
+      - name: Export local Supabase settings
+        run: |
+          set -euo pipefail
+          supabase status -o env > "$RUNNER_TEMP/supabase.env"
+          set -a; . "$RUNNER_TEMP/supabase.env"; set +a
+          secret="$(docker exec supabase_db_nmobile psql -U postgres -tAc "select decrypted_secret from vault.decrypted_secrets where name = 'instagram_scheduler_secret'")"
+          echo "::add-mask::$secret"
+          {
+            echo "SUPABASE_URL=$API_URL"
+            echo "SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "SCHEDULER_SECRET=$secret"
+          } >> "$GITHUB_ENV"
+
+      - name: Edge Function integration tests
         run: npm run test:functions
 
-      - name: Install Playwright Chromium
+      - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
-      - name: Full-stack tests
+      - name: Full-stack E2E test against local Supabase
         run: npm run test:e2e:supabase
         env:
           CI: true
+
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup
