@@ -25,10 +25,13 @@ export default function App() {
       setSession(null)
       return
     }
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
+    // onAuthStateChange delivers INITIAL_SESSION first (supabase-js v2), then every later event in order.
+    // A separate getSession() could resolve after a newer SIGNED_OUT and overwrite it, so it is not used.
+    // An expired session that cannot be refreshed arrives as null (back to the login screen).
     const { data } = supabase.auth.onAuthStateChange((ev, s) => {
-      setSession(s)
+      setSession(s ?? null)
       if (ev === 'PASSWORD_RECOVERY') setRecovery(true)
+      if (ev === 'SIGNED_OUT') setRecovery(false)
     })
     return () => data.subscription.unsubscribe()
   }, [])

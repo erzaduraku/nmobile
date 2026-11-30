@@ -44,6 +44,8 @@ export function friendlyError(j, status, fallback) {
     return 'Instagrami nuk e pranoi lejen për statistikat (instagram_business_manage_insights). Shtoje lejen te aplikacioni në Meta dhe provo sërish.'
   if (/redirect_uri/i.test(raw))
     return 'Adresa e kthimit (redirect URI) nuk përputhet me atë të regjistruar në Meta.'
+  if (j?.code === 'state')
+    return 'Lidhja e Instagramit skadoi ose nuk u nis nga kjo llogari. Provo ta lidhësh sërish.'
   if (/code has been used|authorization code|verification code|expired/i.test(raw))
     return 'Kodi i lidhjes me Instagramin skadoi ose u përdor tashmë. Provo ta lidhësh sërish.'
   if (/not connected/i.test(raw)) return 'Instagrami nuk është i lidhur.'
@@ -53,15 +55,26 @@ export function friendlyError(j, status, fallback) {
   if (status >= 500) return 'Gabim në server. Provo sërish pas pak.'
   return fallback && !/non-2xx/i.test(fallback) ? fallback : 'Diçka shkoi keq. Provo sërish.'
 }
-export function startInstagramLogin() {
+export async function startInstagramLogin() {
   // The redirect comes back to IG_REDIRECT; the state must be stored on that same site (origin)
   const back = new URL(IG_REDIRECT, location.href).origin
   if (back !== location.origin) {
     alert(`Për ta lidhur Instagramin, hape aplikacionin te ${back.replace(/^https?:\/\//, '')}`)
     return
   }
+  // The state is issued and later verified by the server (one-time, 10 minutes, bound to this user).
   // localStorage (not sessionStorage): it survives when Instagram returns in a new tab or from the PWA
-  const state = crypto.randomUUID()
+  let state
+  try {
+    state = (await invokeFn('instagram-oauth', { action: 'start' }))?.state
+  } catch (e) {
+    alert(e.message)
+    return
+  }
+  if (!state) {
+    alert('Diçka shkoi keq. Provo sërish.')
+    return
+  }
   localStorage.setItem('nm_ig_state', state)
   const q = new URLSearchParams({
     client_id: IG_APP_ID,
@@ -94,7 +107,8 @@ export async function finishInstagramLogin() {
     throw new Error('Lidhja e Instagramit u anulua (state i pavlefshëm). Provo sërish.')
   localStorage.removeItem('nm_ig_state')
   sessionStorage.removeItem('nm_ig_state') // a code can be exchanged only once (also protects against a double call)
-  return invokeFn('instagram-oauth', { code })
+  // the server checks the state again (it must be one it issued to this user and not yet used)
+  return invokeFn('instagram-oauth', { code, state: saved })
 }
 export async function getInstagramAccount() {
   const { data } = await supabase

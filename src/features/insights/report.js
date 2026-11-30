@@ -26,7 +26,7 @@ import {
 } from './patterns.js'
 import { adviceItems } from './recommend.js'
 
-const POSTED_SKIP = new Set(['draft', 'exported', 'scheduled', 'publishing', 'failed'])
+const POSTED_SKIP = new Set(['draft', 'exported', 'scheduled', 'publishing', 'failed', 'unknown'])
 
 export function isPosted(post) {
   if (!post) return false

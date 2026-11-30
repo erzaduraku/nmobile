@@ -9,7 +9,7 @@
 //   the remaining ones are retried one by one, so one unsupported metric never hides the others.
 // Results are cached on the user's own rows (posts.ig_stats / ig_stats_at, migration 010) and in
 // instagram_media_stats (migration 011, shared by every app login connected to the same Instagram account). Token stays server-side.
-import { admin, cors, freshToken, json, userFrom } from '../_shared/common.ts'
+import { admin, cors, freshToken, json, TokenError, userFrom } from '../_shared/common.ts'
 
 const G = 'https://graph.instagram.com/v26.0'
 const METRICS: Record<string, string[]> = {
@@ -135,6 +135,7 @@ export const handler = async (req: Request): Promise<Response> => {
         .is('ig_deleted_at', null)
     return json({ stats, needsReconnect, errors, deleted })
   } catch (e) {
+    if (e instanceof TokenError) return json({ error: e.message, code: 'reconnect' }, 401)
     console.error('instagram-insights', e)
     return json({ error: 'Internal server error' }, 500)
   }

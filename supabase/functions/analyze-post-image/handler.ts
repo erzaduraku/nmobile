@@ -2,7 +2,7 @@
 // Body: { post_id } for an app post, or { media_id, image_url } for an Instagram-only post.
 // The image URL is accepted only from Instagram CDNs. App images are read from the private posts bucket.
 // GROQ_API_KEY is read here and never sent to the browser. A missing key returns { configured: false }.
-import { admin, cors, freshToken, GRAPH, json, userFrom } from '../_shared/common.ts'
+import { admin, cors, freshToken, GRAPH, json, TokenError, userFrom } from '../_shared/common.ts'
 import {
   analyzeWithGroq,
   DEFAULT_MODEL,
@@ -214,6 +214,9 @@ export const handler = async (req: Request): Promise<Response> => {
       link: { post_id: postId, media_id: mediaId, analysis_id: inserted.data.id },
     })
   } catch (e) {
-    return json({ error: e instanceof Error ? e.message : 'Analiza dështoi.' }, 500)
+    if (e instanceof TokenError) return json({ error: e.message, code: 'reconnect' }, 401)
+    // internal errors are logged, never returned (no stack traces or SQL details to the browser)
+    console.error('analyze-post-image', e)
+    return json({ error: 'Analiza dështoi.' }, 500)
   }
 }

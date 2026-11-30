@@ -12,10 +12,16 @@ export const handler = async (req: Request): Promise<Response> => {
   const { data } = await admin()
     .from('instagram_accounts')
     .select('user_id, access_token, token_expires_at')
-  let n = 0
+  let n = 0,
+    failed = 0
   for (const row of data || []) {
-    const t = await freshToken(row)
-    if (t !== row.access_token) n++
+    // one expired or revoked account must not stop the others
+    try {
+      const t = await freshToken(row)
+      if (t !== row.access_token) n++
+    } catch {
+      failed++
+    }
   }
-  return json({ refreshed: n })
+  return json({ refreshed: n, failed })
 }
