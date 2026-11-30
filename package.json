@@ -10,9 +10,9 @@
     "icons": "node scripts/icons.mjs",
     "render-test": "node scripts/render.mjs",
     "lint": "eslint src scripts e2e playwright.config.js vitest.config.js",
-    "test": "vitest run && node --test src/features/insights/insights.test.js src/features/posts/guards.test.js",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage && node --test src/features/insights/insights.test.js src/features/posts/guards.test.js",
+    "test": "node scripts/vitest.mjs run && node --test src/features/insights/insights.test.js src/features/posts/guards.test.js",
+    "test:watch": "node scripts/vitest.mjs",
+    "test:coverage": "node scripts/vitest.mjs run --coverage && node --test src/features/insights/insights.test.js src/features/posts/guards.test.js",
     "test:e2e": "playwright test"
   },
   "dependencies": {

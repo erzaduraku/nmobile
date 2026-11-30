@@ -307,7 +307,7 @@ Direct database access from the client (through `supabase-js`, protected by RLS)
 
 | Type | Tool | Location | Run |
 |---|---|---|---|
-| Unit and component | Vitest (+ jsdom, fake-indexeddb) | `src/**/*.test.js(x)` | `npx vitest run` |
+| Unit and component | Vitest (+ jsdom, fake-indexeddb) | `src/**/*.test.js(x)` | `node scripts/vitest.mjs run` (used by `npm test`) |
 | Algorithm and guards | `node --test` | `src/features/insights/insights.test.js`, `src/features/posts/guards.test.js` | `node --test <files>` |
 | End-to-end | Playwright (Chromium) | `e2e/*.spec.js` | `npm run test:e2e` |
 
@@ -318,7 +318,8 @@ What is covered: caption generation, option lists, insights metrics and patterns
 **Current status and scope:**
 - E2E tests run with the Supabase variables cleared on purpose (`playwright.config.js`), so they test device-only mode and never use real credentials.
 - Edge Functions and RLS policies have no automated tests yet.
-- After the upgrade to Vite 6 / Vitest 4 (commit `7916cf0`), the Vitest files fail to start ("Vitest failed to find the runner"). The `node --test` and Playwright suites pass. This must be fixed before `npm test` and CI pass again.
+- `npm test` runs 70 Vitest tests in 13 files and 23 `node --test` tests. Line coverage is about 18%, because the canvas templates and React screens are covered by E2E tests rather than unit tests.
+- Vitest is started through `scripts/vitest.mjs`. On Windows, a working directory with a lowercase drive letter (`c:\...`, as the VS Code terminal opens it) makes Vitest 4 load its runner twice, and every suite fails with `Cannot read properties of undefined (reading 'config')`. The launcher changes the drive letter to uppercase. On Linux and macOS it does nothing.
 
 ## 14. Deployment
 
@@ -378,7 +379,7 @@ The repository does not contain screenshots. To generate them from a running dev
 - Files in `ig-temp` can be left behind if publishing fails; there is no cleanup job. `instagram-refresh` is not scheduled, so tokens refresh only when they are used.
 - No URL routing; screens are component state.
 - The main JavaScript chunk is about 540 KB.
-- Edge Functions and RLS have no tests. The Vitest suite currently fails to start (section 13).
+- Edge Functions and RLS have no tests (section 13).
 - Migrations are applied by hand, and there is one environment (no staging).
 
 **Future work**
