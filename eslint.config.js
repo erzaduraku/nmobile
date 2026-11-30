@@ -4,9 +4,26 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import globals from 'globals'
 
 export default [
-  { ignores: ['dist/**', 'node_modules/**', 'supabase/**', 'public/**', 'coverage/**', 'playwright-report/**', 'test-results/**'] },
   {
-    files: ['src/**/*.{js,jsx}', 'scripts/**/*.mjs', 'e2e/**/*.js', 'playwright.config.js', 'playwright.supabase.config.js', 'vitest.config.js'],
+    ignores: [
+      'dist/**',
+      'node_modules/**',
+      'supabase/**',
+      'public/**',
+      'coverage/**',
+      'playwright-report/**',
+      'test-results/**',
+    ],
+  },
+  {
+    files: [
+      'src/**/*.{js,jsx}',
+      'scripts/**/*.mjs',
+      'e2e/**/*.js',
+      'playwright.config.js',
+      'playwright.supabase.config.js',
+      'vitest.config.js',
+    ],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
@@ -19,7 +36,10 @@ export default [
       ...js.configs.recommended.rules,
       // Empty catch blocks are used where a failed write should fall through quietly.
       'no-empty': 'off',
-      'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
+      'no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' },
+      ],
       // JSX identifiers count as used. The automatic runtime does not need React in scope.
       'react/jsx-uses-vars': 'error',
       'react/jsx-uses-react': 'off',

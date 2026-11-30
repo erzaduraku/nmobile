@@ -25,9 +25,37 @@ const ENUMS: Record<string, string[]> = {
   text_overlap: ['none', 'product', 'unknown'],
   text_prominence: ['high', 'medium', 'low', 'unknown'],
 }
-const BOOLS = ['product_recognizable', 'multiple_products', 'price_visible', 'old_and_new_price', 'discount_badge', 'cta_visible', 'specs_visible', 'contact_visible', 'overcrowded', 'logo_visible']
-const TEXTS = ['product_name', 'price', 'old_price', 'currency', 'discount_label', 'cta_text', 'promo_text', 'specs_text', 'contact_text', 'brand_text']
-const CONFIDENCE = ['confidence_category', 'confidence_price', 'confidence_discount', 'confidence_cta', 'confidence_visibility']
+const BOOLS = [
+  'product_recognizable',
+  'multiple_products',
+  'price_visible',
+  'old_and_new_price',
+  'discount_badge',
+  'cta_visible',
+  'specs_visible',
+  'contact_visible',
+  'overcrowded',
+  'logo_visible',
+]
+const TEXTS = [
+  'product_name',
+  'price',
+  'old_price',
+  'currency',
+  'discount_label',
+  'cta_text',
+  'promo_text',
+  'specs_text',
+  'contact_text',
+  'brand_text',
+]
+const CONFIDENCE = [
+  'confidence_category',
+  'confidence_price',
+  'confidence_discount',
+  'confidence_cta',
+  'confidence_visibility',
+]
 
 const SYSTEM = `You extract visible text and visual facts from one promotional image for a phone shop.
 Return only JSON. Use null for any text or fact you cannot read. Do not guess a price, discount, brand, phone number or call to action.
@@ -52,7 +80,12 @@ function responseSchema() {
   for (const key of BOOLS) properties[key] = { anyOf: [{ type: 'boolean' }, { type: 'null' }] }
   for (const key of TEXTS) properties[key] = { anyOf: [{ type: 'string' }, { type: 'null' }] }
   for (const key of CONFIDENCE) properties[key] = { anyOf: [{ type: 'number' }, { type: 'null' }] }
-  return { type: 'object', additionalProperties: false, properties, required: Object.keys(properties) }
+  return {
+    type: 'object',
+    additionalProperties: false,
+    properties,
+    required: Object.keys(properties),
+  }
 }
 
 export function mimeOf(bytes: Uint8Array) {
@@ -64,7 +97,8 @@ export function mimeOf(bytes: Uint8Array) {
 
 export function toBase64(bytes: Uint8Array) {
   let s = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
   return btoa(s)
 }
 
@@ -78,7 +112,13 @@ function normalizeHex(value: unknown) {
   const s = String(value || '').trim()
   if (!HEX.test(s)) return null
   const h = s.slice(1)
-  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h
+  const full =
+    h.length === 3
+      ? h
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : h
   return '#' + full.toUpperCase()
 }
 
@@ -104,10 +144,16 @@ export function validateVision(raw: unknown) {
   }
   for (const key of CONFIDENCE) {
     const n = src[key]
-    out[key] = typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1 ? Math.round(n * 100) / 100 : null
+    out[key] =
+      typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1
+        ? Math.round(n * 100) / 100
+        : null
   }
   const area = src.product_area_pct
-  out.product_area_pct = typeof area === 'number' && Number.isFinite(area) && area >= 0 && area <= 100 ? Math.round(area) : null
+  out.product_area_pct =
+    typeof area === 'number' && Number.isFinite(area) && area >= 0 && area <= 100
+      ? Math.round(area)
+      : null
   const colors = Array.isArray(src.dominant_colors) ? src.dominant_colors : []
   const seen = new Set<string>()
   for (const c of colors) {
@@ -121,21 +167,48 @@ export function validateVision(raw: unknown) {
 function messageText(content: unknown) {
   if (typeof content === 'string') return content
   if (!Array.isArray(content)) return ''
-  return content.map((part) => (typeof part === 'string' ? part : (part && typeof part === 'object' && 'text' in part ? String((part as { text?: string }).text || '') : ''))).join('')
+  return content
+    .map((part) =>
+      typeof part === 'string'
+        ? part
+        : part && typeof part === 'object' && 'text' in part
+          ? String((part as { text?: string }).text || '')
+          : '',
+    )
+    .join('')
 }
 
 function parseJson(text: string) {
-  const trimmed = text.trim().replace(/^```(?:json)?/i, '').replace(/```$/i, '').trim()
+  const trimmed = text
+    .trim()
+    .replace(/^```(?:json)?/i, '')
+    .replace(/```$/i, '')
+    .trim()
   const start = trimmed.indexOf('{')
   const end = trimmed.lastIndexOf('}')
   if (start < 0 || end < start) return null
-  try { return JSON.parse(trimmed.slice(start, end + 1)) } catch { return null }
+  try {
+    return JSON.parse(trimmed.slice(start, end + 1))
+  } catch {
+    return null
+  }
 }
 
-async function complete(apiKey: string, model: string, bytes: Uint8Array, mime: string, format: 'json_schema' | 'json_object', reasoning: boolean) {
-  const response_format = format === 'json_schema'
-    ? { type: 'json_schema', json_schema: { name: 'visual_features', strict: true, schema: responseSchema() } }
-    : { type: 'json_object' }
+async function complete(
+  apiKey: string,
+  model: string,
+  bytes: Uint8Array,
+  mime: string,
+  format: 'json_schema' | 'json_object',
+  reasoning: boolean,
+) {
+  const response_format =
+    format === 'json_schema'
+      ? {
+          type: 'json_schema',
+          json_schema: { name: 'visual_features', strict: true, schema: responseSchema() },
+        }
+      : { type: 'json_object' }
   const payload: Record<string, unknown> = {
     model,
     temperature: 0,
@@ -143,10 +216,13 @@ async function complete(apiKey: string, model: string, bytes: Uint8Array, mime: 
     response_format,
     messages: [
       { role: 'system', content: SYSTEM },
-      { role: 'user', content: [
-        { type: 'text', text: 'Analyze this shop post. Unknown facts must be null.' },
-        { type: 'image_url', image_url: { url: `data:${mime};base64,${toBase64(bytes)}` } },
-      ] },
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'Analyze this shop post. Unknown facts must be null.' },
+          { type: 'image_url', image_url: { url: `data:${mime};base64,${toBase64(bytes)}` } },
+        ],
+      },
     ],
   }
   if (reasoning) payload.reasoning_effort = 'none'

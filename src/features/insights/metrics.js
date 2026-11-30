@@ -1,5 +1,12 @@
 // Rates compared inside one format. A post with more likes is not ahead when its reach is much higher.
-import { engagement, interactions, mediaFormat, FORMAT_LABEL, MIN_AGE_H, MIN_REACH } from '../posts/promote.js'
+import {
+  engagement,
+  interactions,
+  mediaFormat,
+  FORMAT_LABEL,
+  MIN_AGE_H,
+  MIN_REACH,
+} from '../posts/promote.js'
 
 export { engagement, interactions, mediaFormat, FORMAT_LABEL }
 
@@ -24,7 +31,14 @@ export function comparable(post, now = Date.now()) {
   if (!stats || rate == null || !(stats.reach >= MIN_REACH) || !Number.isFinite(at)) return null
   const ageH = (now - at) / 36e5
   if (!(ageH >= MIN_AGE_H)) return null
-  return { post, stats, rate, ageH, format: mediaFormat(post), saveShare: saveShareRate(stats, mediaFormat(post)) }
+  return {
+    post,
+    stats,
+    rate,
+    ageH,
+    format: mediaFormat(post),
+    saveShare: saveShareRate(stats, mediaFormat(post)),
+  }
 }
 
 export function accountAverage(rows) {

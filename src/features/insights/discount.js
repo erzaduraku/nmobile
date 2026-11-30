@@ -27,7 +27,8 @@ export function discountFromPrices(oldPrice, price, label) {
     return { discount: null, valid: false, shown: false, source: null }
   }
   const discount = Math.round(((old - next) / old) * 1000) / 10
-  if (!(discount > 0) || discount > 100) return { discount: null, valid: false, shown: false, source: 'calculated' }
+  if (!(discount > 0) || discount > 100)
+    return { discount: null, valid: false, shown: false, source: 'calculated' }
   const printed = parsePercent(label)
   if (printed != null && Math.abs(printed - discount) > 1) {
     return { discount, valid: false, shown: false, source: 'calculated', disagrees: true }

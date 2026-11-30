@@ -7,7 +7,11 @@
 // with a single one it needs a good absolute rate (>= GOOD_RATE). Pure function, no React.
 import { latestPosted } from './limits.js'
 
-export const MIN_AGE_H = 24, MAX_AGE_D = 30, MIN_REACH = 50, LIFT = 1.2, GOOD_RATE = 0.05
+export const MIN_AGE_H = 24,
+  MAX_AGE_D = 30,
+  MIN_REACH = 50,
+  LIFT = 1.2,
+  GOOD_RATE = 0.05
 export const FORMAT_LABEL = { feed: 'Postim', reel: 'Reel', story: 'Story' }
 
 const numeric = (v) => typeof v === 'number' && Number.isFinite(v)
@@ -65,7 +69,9 @@ function saveShareNote(stats) {
 }
 
 function partialNote(stats) {
-  return metricsPartial(stats) ? ' Disa statistika mungojnë, ndaj ky krahasim ka siguri më të ulët.' : ''
+  return metricsPartial(stats)
+    ? ' Disa statistika mungojnë, ndaj ky krahasim ka siguri më të ulët.'
+    : ''
 }
 
 function decision(cand, avg, peers) {
@@ -74,20 +80,47 @@ function decision(cand, avg, peers) {
   if (peers >= 2) {
     if (cand.rate < avg * LIFT) return null
     const x = (cand.rate / avg).toFixed(1).replace('.', ',')
-    return { id: cand.p.id, rate: cand.rate, avg, format: cand.format, sampleSize: peers, insufficient: false, reason: `Angazhim ${pct(cand.rate)}, ${x}× mbi mesataren e formatit ${FORMAT_LABEL[cand.format]} (${pct(avg)}).${note}` }
+    return {
+      id: cand.p.id,
+      rate: cand.rate,
+      avg,
+      format: cand.format,
+      sampleSize: peers,
+      insufficient: false,
+      reason: `Angazhim ${pct(cand.rate)}, ${x}× mbi mesataren e formatit ${FORMAT_LABEL[cand.format]} (${pct(avg)}).${note}`,
+    }
   }
   if (cand.rate < GOOD_RATE) {
-    return { id: null, rate: cand.rate, avg: null, format: cand.format, sampleSize: peers, insufficient: true, reason: `Nuk ka mjaft postime ${FORMAT_LABEL[cand.format]} për krahasim (vetëm ${peers}). Nuk përdoret mesatarja e një formati tjetër.` }
+    return {
+      id: null,
+      rate: cand.rate,
+      avg: null,
+      format: cand.format,
+      sampleSize: peers,
+      insufficient: true,
+      reason: `Nuk ka mjaft postime ${FORMAT_LABEL[cand.format]} për krahasim (vetëm ${peers}). Nuk përdoret mesatarja e një formati tjetër.`,
+    }
   }
-  return { id: cand.p.id, rate: cand.rate, avg, format: cand.format, sampleSize: peers, insufficient: false, reason: `Angazhim ${pct(cand.rate)} nga ${s.reach} persona të arritur, shumë mirë për formatin ${FORMAT_LABEL[cand.format]}.${note}` }
+  return {
+    id: cand.p.id,
+    rate: cand.rate,
+    avg,
+    format: cand.format,
+    sampleSize: peers,
+    insufficient: false,
+    reason: `Angazhim ${pct(cand.rate)} nga ${s.reach} persona të arritur, shumë mirë për formatin ${FORMAT_LABEL[cand.format]}.${note}`,
+  }
 }
 
 // Only the MAX_POSTED most recent published posts are analysed.
 export function pickPromote(posts, now = Date.now()) {
-  const rows = latestPosted(posts).map((p) => {
-    const s = p.ig_stats, at = Date.parse(s?.timestamp || p.created_at || p.updated_at)
-    return { p, s, format: mediaFormat(p), ageH: (now - at) / 36e5, rate: engagement(s) }
-  }).filter((r) => r.s && r.rate != null && r.s.reach >= MIN_REACH && r.ageH >= MIN_AGE_H)
+  const rows = latestPosted(posts)
+    .map((p) => {
+      const s = p.ig_stats,
+        at = Date.parse(s?.timestamp || p.created_at || p.updated_at)
+      return { p, s, format: mediaFormat(p), ageH: (now - at) / 36e5, rate: engagement(s) }
+    })
+    .filter((r) => r.s && r.rate != null && r.s.reach >= MIN_REACH && r.ageH >= MIN_AGE_H)
   if (!rows.length) return null
   const qualified = []
   const blocked = []

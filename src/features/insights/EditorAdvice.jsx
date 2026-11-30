@@ -8,11 +8,34 @@ const KIND = { keep: 'Mbaje', change: 'Ndryshoje', test: 'Provoje' }
 const SCOPE = { category: 'nga kjo kategori', format: 'nga ky format' }
 
 export default function EditorAdvice({ ed }) {
-  const { model, price, offer, cta, spec, tpl, type, theme, x, postsView, analyses, setTpl, setTheme, setCta, setOffer, say, user, draftId } = ed
+  const {
+    model,
+    price,
+    offer,
+    cta,
+    spec,
+    tpl,
+    type,
+    theme,
+    x,
+    postsView,
+    analyses,
+    setTpl,
+    setTheme,
+    setCta,
+    setOffer,
+    say,
+    user,
+    draftId,
+  } = ed
   const [ignored, setIgnored] = useState(() => new Set())
   const report = useMemo(() => buildReport(postsView || [], analyses || []), [postsView, analyses])
   const advice = useMemo(
-    () => designAdvice({ model, price, offer, cta, spec, template: tpl, type, theme, extra: x }, report),
+    () =>
+      designAdvice(
+        { model, price, offer, cta, spec, template: tpl, type, theme, extra: x },
+        report,
+      ),
     [model, price, offer, cta, spec, tpl, type, theme, x, report],
   )
   const items = withoutIgnored(advice.items, ignored)
@@ -32,10 +55,16 @@ export default function EditorAdvice({ ed }) {
   return (
     <div className="rounded-2xl border-2 border-brand/30 bg-brand-soft p-3">
       <div className="flex items-start gap-2">
-        <span className="w-9 h-9 rounded-xl bg-brand text-white grid place-items-center shrink-0"><Lightbulb size={18} /></span>
+        <span className="w-9 h-9 rounded-xl bg-brand text-white grid place-items-center shrink-0">
+          <Lightbulb size={18} />
+        </span>
         <div className="min-w-0">
-          <div className="font-extrabold text-sm">Dizajn i rekomanduar{model ? ` për ${model}` : ''}</div>
-          <p className="text-xs text-neutral-600">Nga postimet e tua me statistika. Nuk ndryshon dizajnin vetë.</p>
+          <div className="font-extrabold text-sm">
+            Dizajn i rekomanduar{model ? ` për ${model}` : ''}
+          </div>
+          <p className="text-xs text-neutral-600">
+            Nga postimet e tua me statistika. Nuk ndryshon dizajnin vetë.
+          </p>
         </div>
       </div>
       {advice.note && <p className="text-xs text-neutral-600 mt-2">{advice.note}</p>}
@@ -46,14 +75,35 @@ export default function EditorAdvice({ ed }) {
             <li key={item.id + item.format} className="rounded-xl bg-white/80 px-2.5 py-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="text-sm font-bold">{item.title}</div>
-                <span className="text-[11px] font-bold text-brand shrink-0">{KIND[item.kind] || 'Shënim'}</span>
+                <span className="text-[11px] font-bold text-brand shrink-0">
+                  {KIND[item.kind] || 'Shënim'}
+                </span>
               </div>
               <p className="text-xs text-neutral-700 mt-0.5">{item.detail}</p>
               <p className="text-[11px] text-neutral-500 mt-0.5">{item.reason}</p>
-              <p className="text-[11px] text-neutral-500">{SCOPE[item.scope] || 'nga të dhënat'}{item.sampleSize ? ` · ${item.sampleSize} postime` : ''}</p>
+              <p className="text-[11px] text-neutral-500">
+                {SCOPE[item.scope] || 'nga të dhënat'}
+                {item.sampleSize ? ` · ${item.sampleSize} postime` : ''}
+              </p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {advicePatch(item) && <button type="button" className="rounded-xl bg-brand text-white text-xs font-bold px-3 py-1.5" onClick={() => apply(item)}>Vendose</button>}
-                <button type="button" className="rounded-xl border border-neutral-300 text-xs font-bold px-3 py-1.5" onClick={() => setIgnored((prev) => new Set(prev).add(`${item.id}:${item.format}`))}>Injoro</button>
+                {advicePatch(item) && (
+                  <button
+                    type="button"
+                    className="rounded-xl bg-brand text-white text-xs font-bold px-3 py-1.5"
+                    onClick={() => apply(item)}
+                  >
+                    Vendose
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="rounded-xl border border-neutral-300 text-xs font-bold px-3 py-1.5"
+                  onClick={() =>
+                    setIgnored((prev) => new Set(prev).add(`${item.id}:${item.format}`))
+                  }
+                >
+                  Injoro
+                </button>
               </div>
             </li>
           ))}

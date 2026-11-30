@@ -6,13 +6,20 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
 
-const db = createClient(process.env.SUPABASE_URL || 'http://127.0.0.1:54321', process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } })
+const db = createClient(
+  process.env.SUPABASE_URL || 'http://127.0.0.1:54321',
+  process.env.SUPABASE_SERVICE_ROLE_KEY,
+  { auth: { persistSession: false, autoRefreshToken: false } },
+)
 
 const photo = join(mkdtempSync(join(tmpdir(), 'nmobile-')), 'phone.png')
-writeFileSync(photo, Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAGElEQVR4nGP8z8Dwn4EIwDiqEAYGBob4DAAAnQMD/8s1c0sAAAAASUVORK5CYII=',
-  'base64',
-))
+writeFileSync(
+  photo,
+  Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAGElEQVR4nGP8z8Dwn4EIwDiqEAYGBob4DAAAnQMD/8s1c0sAAAAASUVORK5CYII=',
+    'base64',
+  ),
+)
 
 const email = `e2e-${Date.now()}@example.com`
 const password = 'e2e-password-123'
@@ -57,8 +64,20 @@ test('sign up, sign in, save a draft on the server, view it and delete it', asyn
   await expect(page.getByText('U ruajt si draft')).toBeVisible()
 
   // the row and its files are on the server, owned by this user
-  await expect.poll(async () => (await db.from('posts').select('status').eq('user_id', uid).eq('model', model)).data?.[0]?.status).toBe('draft')
-  const { data: [row] } = await db.from('posts').select('id, image_path, photo_path').eq('user_id', uid).eq('model', model)
+  await expect
+    .poll(
+      async () =>
+        (await db.from('posts').select('status').eq('user_id', uid).eq('model', model)).data?.[0]
+          ?.status,
+    )
+    .toBe('draft')
+  const {
+    data: [row],
+  } = await db
+    .from('posts')
+    .select('id, image_path, photo_path')
+    .eq('user_id', uid)
+    .eq('model', model)
   expect(row.image_path.startsWith(`${uid}/`)).toBe(true)
   const { data: files } = await db.storage.from('posts').list(uid)
   expect(files.map((f) => `${uid}/${f.name}`)).toContain(row.image_path)
@@ -74,6 +93,10 @@ test('sign up, sign in, save a draft on the server, view it and delete it', asyn
   await expect(page.getByText('Fshi draftin?')).toBeVisible()
   await page.getByRole('button', { name: 'Fshi', exact: true }).last().click()
   await expect(page.getByText(model)).toHaveCount(0)
-  await expect.poll(async () => (await db.from('posts').select('id').eq('id', row.id)).data?.length).toBe(0)
-  await expect.poll(async () => (await db.storage.from('posts').list(uid)).data?.length ?? 0).toBe(0)
+  await expect
+    .poll(async () => (await db.from('posts').select('id').eq('id', row.id)).data?.length)
+    .toBe(0)
+  await expect
+    .poll(async () => (await db.storage.from('posts').list(uid)).data?.length ?? 0)
+    .toBe(0)
 })

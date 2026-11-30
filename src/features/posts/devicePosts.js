@@ -8,7 +8,12 @@ export const LOCAL_LIST_CAP = 40
 /** Puts `row` first, keeps at most MAX_DRAFTS drafts, and caps the whole list. */
 export function nextLocalPosts(existing, row, maxDrafts = MAX_DRAFTS) {
   const all = [row, ...(existing || []).filter((p) => p.id !== row.id)]
-  const keep = new Set(all.filter((p) => p.status === 'draft').slice(0, maxDrafts).map((p) => p.id))
+  const keep = new Set(
+    all
+      .filter((p) => p.status === 'draft')
+      .slice(0, maxDrafts)
+      .map((p) => p.id),
+  )
   return all.filter((p) => p.status !== 'draft' || keep.has(p.id)).slice(0, LOCAL_LIST_CAP)
 }
 
@@ -25,7 +30,11 @@ export function postsForView({ userId, server, local, failed }) {
   if (userId) {
     const ids = new Set((server || []).map((p) => p.id))
     const pend = (local || []).filter((p) => p.pending === userId && !ids.has(p.id))
-    return [...pend, ...(server || [])].filter((p) => !p.ig_deleted_at).sort((a, b) => String(b.updated_at || b.created_at).localeCompare(String(a.updated_at || a.created_at)))
+    return [...pend, ...(server || [])]
+      .filter((p) => !p.ig_deleted_at)
+      .sort((a, b) =>
+        String(b.updated_at || b.created_at).localeCompare(String(a.updated_at || a.created_at)),
+      )
   }
   return (local || []).filter((p) => !p.pending && !p.ig_deleted_at)
 }
@@ -34,13 +43,14 @@ export function postsForView({ userId, server, local, failed }) {
 export function restoreTarget(p) {
   const status = postStatus(p)
   const editInPlace = status !== 'posted'
-  const paths = editInPlace && !p.pending
-    ? {
-      image_path: p.image_path || null,
-      photo_path: p.photo_path || null,
-      photo2_path: p.photo2_path || null,
-      photo_orig_path: p.photo_orig_path || null,
-    }
-    : {}
+  const paths =
+    editInPlace && !p.pending
+      ? {
+          image_path: p.image_path || null,
+          photo_path: p.photo_path || null,
+          photo2_path: p.photo2_path || null,
+          photo_orig_path: p.photo_orig_path || null,
+        }
+      : {}
   return { status, editInPlace, id: editInPlace ? p.id : null, paths }
 }

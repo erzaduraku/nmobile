@@ -6,13 +6,13 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "supabase/**"
-      - "src/**"
-      - "e2e/**"
-      - "package.json"
-      - "package-lock.json"
-      - "playwright.supabase.config.js"
-      - ".github/workflows/supabase-security.yml"
+      - 'supabase/**'
+      - 'src/**'
+      - 'e2e/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'playwright.supabase.config.js'
+      - '.github/workflows/supabase-security.yml'
   workflow_dispatch:
 
 permissions:
@@ -28,10 +28,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout repository
+      - name: Check out the code
         uses: actions/checkout@v7
 
-      - name: Setup Node.js
+      - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 22

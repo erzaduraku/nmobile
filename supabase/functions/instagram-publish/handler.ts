@@ -24,17 +24,32 @@ export const handler = async (req: Request): Promise<Response> => {
     const postId = String(body?.post_id || '')
     if (!UUID.test(postId)) return json({ error: 'Mungon postimi.' }, 400)
 
-    const { data: cur } = await db.from('posts').select('id, status, ig_media_id, ig_permalink').eq('id', postId).eq('user_id', user.id).maybeSingle()
+    const { data: cur } = await db
+      .from('posts')
+      .select('id, status, ig_media_id, ig_permalink')
+      .eq('id', postId)
+      .eq('user_id', user.id)
+      .maybeSingle()
     if (!cur) return json({ error: 'Postimi nuk u gjet.' }, 404)
-    if (cur.ig_media_id) return json({ id: cur.ig_media_id, permalink: cur.ig_permalink, already: true })
+    if (cur.ig_media_id)
+      return json({ id: cur.ig_media_id, permalink: cur.ig_permalink, already: true })
     if (!STARTABLE.includes(cur.status)) {
-      const msg = cur.status === 'publishing' ? 'Ky postim po publikohet tashmë.' : 'Ky postim është i planifikuar. Anuloje planifikimin para se ta postosh tani.'
+      const msg =
+        cur.status === 'publishing'
+          ? 'Ky postim po publikohet tashmë.'
+          : 'Ky postim është i planifikuar. Anuloje planifikimin para se ta postosh tani.'
       return json({ error: msg, code: 'busy' }, 409)
     }
 
-    const { data: row } = await db.from('posts').update({ status: 'publishing', schedule_error: null, updated_at: new Date().toISOString() })
-      .eq('id', postId).eq('user_id', user.id).eq('status', cur.status).is('ig_media_id', null)
-      .select('id, user_id, image_path, caption, type').maybeSingle()
+    const { data: row } = await db
+      .from('posts')
+      .update({ status: 'publishing', schedule_error: null, updated_at: new Date().toISOString() })
+      .eq('id', postId)
+      .eq('user_id', user.id)
+      .eq('status', cur.status)
+      .is('ig_media_id', null)
+      .select('id, user_id, image_path, caption, type')
+      .maybeSingle()
     if (!row) return json({ error: 'Ky postim po publikohet tashmë.', code: 'busy' }, 409)
     locked = { id: row.id, prev: cur.status }
 
@@ -43,11 +58,24 @@ export const handler = async (req: Request): Promise<Response> => {
   } catch (e) {
     if (locked) {
       // Instagram may have accepted the post before a later step failed: then it is published.
-      const { data: now } = await db.from('posts').select('ig_media_id, ig_permalink').eq('id', locked.id).maybeSingle()
+      const { data: now } = await db
+        .from('posts')
+        .select('ig_media_id, ig_permalink')
+        .eq('id', locked.id)
+        .maybeSingle()
       if (now?.ig_media_id) return json({ id: now.ig_media_id, permalink: now.ig_permalink })
-      await db.from('posts').update({ status: locked.prev, updated_at: new Date().toISOString() }).eq('id', locked.id).eq('status', 'publishing').is('ig_media_id', null)
+      await db
+        .from('posts')
+        .update({ status: locked.prev, updated_at: new Date().toISOString() })
+        .eq('id', locked.id)
+        .eq('status', 'publishing')
+        .is('ig_media_id', null)
     }
-    if (e instanceof PublishError) return json(e.details === undefined ? { error: e.message } : { error: e.message, details: e.details }, e.status)
+    if (e instanceof PublishError)
+      return json(
+        e.details === undefined ? { error: e.message } : { error: e.message, details: e.details },
+        e.status,
+      )
     console.error('instagram-publish', e)
     return json({ error: 'Postimi dështoi. Provo sërish.' }, 500)
   }

@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'vitest'
 import { MIN_AGE_H, MIN_REACH } from '../posts/promote.js'
-import { accountAverage, bestAndWeakest, comparable, pct, saveShareRate, scoreRate } from './metrics.js'
+import {
+  accountAverage,
+  bestAndWeakest,
+  comparable,
+  pct,
+  saveShareRate,
+  scoreRate,
+} from './metrics.js'
 
 const NOW = Date.parse('2026-06-15T12:00:00Z')
 

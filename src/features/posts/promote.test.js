@@ -1,9 +1,22 @@
 import { describe, expect, test } from 'vitest'
-import { GOOD_RATE, LIFT, MIN_REACH, engagement, interactions, mediaFormat, metricsPartial, pickPromote, presentMetrics } from './promote.js'
+import {
+  GOOD_RATE,
+  LIFT,
+  MIN_REACH,
+  engagement,
+  interactions,
+  mediaFormat,
+  metricsPartial,
+  pickPromote,
+  presentMetrics,
+} from './promote.js'
 
 const NOW = Date.parse('2026-06-15T12:00:00Z')
 
-function post(id, { reach = 1000, total = 80, hoursAgo = 48, format = 'FEED', type = 'post', stats } = {}) {
+function post(
+  id,
+  { reach = 1000, total = 80, hoursAgo = 48, format = 'FEED', type = 'post', stats } = {},
+) {
   const timestamp = new Date(NOW - hoursAgo * 36e5).toISOString()
   return {
     id,

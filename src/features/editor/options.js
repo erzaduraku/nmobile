@@ -15,7 +15,8 @@ export const OPTION_DEFAULTS = {
   ...Object.fromEntries(SPEC_FIELDS.map((f) => ['spec.' + f.id, f.picks])),
 }
 
-const optionSource = (v) => (typeof v === 'string' ? v : String(v?.name ?? v?.label ?? v?.value ?? ''))
+const optionSource = (v) =>
+  typeof v === 'string' ? v : String(v?.name ?? v?.label ?? v?.value ?? '')
 
 export const optionText = (v) => optionSource(v).replace(/\s+/g, ' ').trim()
 export const optionKey = (v) => optionSource(v).replace(/\s+/g, '').toLocaleLowerCase()
@@ -35,12 +36,21 @@ export function cleanOptions(list) {
 
 export function loadOptionSets(selected = {}) {
   let saved = {}
-  try { saved = JSON.parse(LS.get('options', '{}')) || {} } catch { saved = {} }
+  try {
+    saved = JSON.parse(LS.get('options', '{}')) || {}
+  } catch {
+    saved = {}
+  }
   const sets = {}
   for (const [key, defaults] of Object.entries(OPTION_DEFAULTS)) {
     // An existing key (including []) is authoritative: deleted defaults must stay deleted.
     const hasSaved = Object.prototype.hasOwnProperty.call(saved, key) && Array.isArray(saved[key])
-    const extra = selected[key] == null || selected[key] === '' ? [] : (Array.isArray(selected[key]) ? selected[key] : [selected[key]])
+    const extra =
+      selected[key] == null || selected[key] === ''
+        ? []
+        : Array.isArray(selected[key])
+          ? selected[key]
+          : [selected[key]]
     const list = hasSaved ? saved[key] : [...defaults, ...extra]
     sets[key] = cleanOptions(list)
   }

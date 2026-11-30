@@ -19,7 +19,12 @@ import App from './app/App.jsx'
 // Hook për testim automatik (render i templates në headless browser)
 if (location.search.includes('test')) {
   // loaded on demand so the templates are not part of the first download
-  Promise.all([import('./features/templates/index.js'), import('./features/themes/themes.js'), import('./lib/canvas/draw.js')])
-    .then(([{ renderTo, fontsReady, TEMPLATES }, { THEMES }, { drawLogo, drawMark }]) => { window.__nm = { renderTo, fontsReady, TEMPLATES, THEMES, drawLogo, drawMark } })
+  Promise.all([
+    import('./features/templates/index.js'),
+    import('./features/themes/themes.js'),
+    import('./lib/canvas/draw.js'),
+  ]).then(([{ renderTo, fontsReady, TEMPLATES }, { THEMES }, { drawLogo, drawMark }]) => {
+    window.__nm = { renderTo, fontsReady, TEMPLATES, THEMES, drawLogo, drawMark }
+  })
 }
 createRoot(document.getElementById('root')).render(<App />)

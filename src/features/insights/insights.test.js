@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { validateVision, cacheHit, visionOutcome, PROVIDER, DEFAULT_MODEL, PROMPT_VERSION } from './schema.js'
+import {
+  validateVision,
+  cacheHit,
+  visionOutcome,
+  PROVIDER,
+  DEFAULT_MODEL,
+  PROMPT_VERSION,
+} from './schema.js'
 import { structuredFeatures, categoryFromName } from './structured.js'
 import { mergeFeatures } from './merge.js'
 import { engagement, saveShareRate, mediaFormat, scoreRate, comparable } from './metrics.js'
@@ -75,7 +82,9 @@ test('category comes from the product name only when the name says so', () => {
 })
 
 test('structured facts follow what the template draws', () => {
-  const withPrice = structuredFeatures(row('a', { price: '899', offer: '-20%', cta: 'Na kontakto', spec: '256GB' }))
+  const withPrice = structuredFeatures(
+    row('a', { price: '899', offer: '-20%', cta: 'Na kontakto', spec: '256GB' }),
+  )
   assert.equal(withPrice.price_visible, true)
   assert.equal(withPrice.discount_badge, true)
   assert.equal(withPrice.cta_visible, true)
@@ -90,7 +99,11 @@ test('structured facts follow what the template draws', () => {
 
 test('design facts override the model for drawn elements', () => {
   const structured = structuredFeatures(row('a', { price: '' }))
-  const vision = validateVision({ price_visible: true, background_type: 'plain', product_area_pct: 62 })
+  const vision = validateVision({
+    price_visible: true,
+    background_type: 'plain',
+    product_area_pct: 62,
+  })
   const { features, sources } = mergeFeatures(structured, vision)
   assert.equal(features.price_visible, false)
   assert.equal(sources.price_visible, 'design')
@@ -164,15 +177,22 @@ test('a price pattern needs three posts on each side and a 15% gap', () => {
   assert.ok(price)
   assert.equal(price.better, true)
   assert.match(price.sentence, /model i vërejtur/i)
-  const close = buildReport([
-    row('a', { price: '1', interactions: 100 }),
-    row('b', { price: '1', interactions: 100 }),
-    row('c', { price: '1', interactions: 100 }),
-    row('d', { price: '', interactions: 98 }),
-    row('e', { price: '', interactions: 98 }),
-    row('f', { price: '', interactions: 98 }),
-  ], [], NOW)
-  assert.equal(close.byFormat.feed.patterns.find((p) => p.id === 'price_visible'), undefined)
+  const close = buildReport(
+    [
+      row('a', { price: '1', interactions: 100 }),
+      row('b', { price: '1', interactions: 100 }),
+      row('c', { price: '1', interactions: 100 }),
+      row('d', { price: '', interactions: 98 }),
+      row('e', { price: '', interactions: 98 }),
+      row('f', { price: '', interactions: 98 }),
+    ],
+    [],
+    NOW,
+  )
+  assert.equal(
+    close.byFormat.feed.patterns.find((p) => p.id === 'price_visible'),
+    undefined,
+  )
 })
 
 test('recommendations use measured text and skip a badge when there is no offer', () => {
@@ -187,13 +207,22 @@ test('recommendations use measured text and skip a badge when there is no offer'
   const report = buildReport(posts, [], NOW)
   const advice = designAdvice({ template: 'detail', price: '', offer: '', cta: '' }, report)
   assert.equal(advice.ready, true)
-  assert.equal(advice.items.some((i) => i.id === 'badge'), false)
+  assert.equal(
+    advice.items.some((i) => i.id === 'badge'),
+    false,
+  )
   const cta = advice.items.find((i) => i.id === 'cta')
   assert.equal(cta.apply.cta, 'Na kontakto')
   assert.equal(JSON.stringify(advice.items).includes('Bli Tani'), false)
-  const withOffer = designAdvice({ template: 'hero', price: '899', offer: '-10%', cta: 'Na kontakto' }, report)
+  const withOffer = designAdvice(
+    { template: 'hero', price: '899', offer: '-10%', cta: 'Na kontakto' },
+    report,
+  )
   assert.ok(withOffer.items.some((i) => i.id === 'badge'))
-  const thin = designAdvice({ offer: '-10%' }, buildReport([row('only', { offer: '-10%', cta: 'Na kontakto' })], [], NOW))
+  const thin = designAdvice(
+    { offer: '-10%' },
+    buildReport([row('only', { offer: '-10%', cta: 'Na kontakto' })], [], NOW),
+  )
   assert.equal(thin.ready, false)
   assert.match(thin.message, /nuk ka mjaft/i)
 })
@@ -203,11 +232,15 @@ test('missing stats, young posts and failed analysis create no visual claims', (
   assert.equal(comparable(young, NOW), null)
   const quiet = row('quiet', { reach: 10, interactions: 9 })
   assert.equal(comparable(quiet, NOW), null)
-  const report = buildReport([
-    row('a', { interactions: 200 }),
-    row('b', { interactions: 40 }),
-    row('c', { interactions: 100 }),
-  ], [], NOW)
+  const report = buildReport(
+    [
+      row('a', { interactions: 200 }),
+      row('b', { interactions: 40 }),
+      row('c', { interactions: 100 }),
+    ],
+    [],
+    NOW,
+  )
   const view = describePost(young, report, [], NOW)
   assert.ok(view.limits.length)
   assert.equal(view.score, null)
@@ -218,8 +251,19 @@ test('missing stats, young posts and failed analysis create no visual claims', (
 })
 
 test('the same image hash, provider, model and prompt is a cache hit', () => {
-  const key = { hash: 'abc', provider: PROVIDER, model: DEFAULT_MODEL, promptVersion: PROMPT_VERSION }
-  const row = { image_hash: 'abc', provider: PROVIDER, model: DEFAULT_MODEL, prompt_version: PROMPT_VERSION, features: { contrast: 'strong' } }
+  const key = {
+    hash: 'abc',
+    provider: PROVIDER,
+    model: DEFAULT_MODEL,
+    promptVersion: PROMPT_VERSION,
+  }
+  const row = {
+    image_hash: 'abc',
+    provider: PROVIDER,
+    model: DEFAULT_MODEL,
+    prompt_version: PROMPT_VERSION,
+    features: { contrast: 'strong' },
+  }
   assert.equal(cacheHit([row], key), row)
   assert.equal(cacheHit([row], { ...key, hash: 'other' }), null)
   assert.equal(cacheHit([row], { ...key, model: 'other' }), null)
@@ -227,17 +271,11 @@ test('the same image hash, provider, model and prompt is a cache hit', () => {
 })
 
 test('pickPromote still requires a lift over the account average', () => {
-  const posts = [
-    row('high', { interactions: 200 }),
-    row('low', { interactions: 40 }),
-  ]
+  const posts = [row('high', { interactions: 200 }), row('low', { interactions: 40 })]
   const hit = pickPromote(posts, NOW)
   assert.equal(hit.id, 'high')
   assert.match(hit.reason, /Angazhim/)
-  const flat = pickPromote([
-    row('a', { interactions: 100 }),
-    row('b', { interactions: 100 }),
-  ], NOW)
+  const flat = pickPromote([row('a', { interactions: 100 }), row('b', { interactions: 100 })], NOW)
   assert.equal(flat, null)
 })
 
@@ -304,13 +342,23 @@ test('extracted text, confidence and calculated discounts stay honest', () => {
 
 test('a category with too little data falls back and says so', () => {
   const posts = []
-  for (let i = 0; i < 3; i++) posts.push(row('p' + i, { model: 'iPhone 13', price: '100', cta: 'Na kontakto', interactions: 200 }))
-  for (let i = 0; i < 3; i++) posts.push(row('q' + i, { model: 'iPhone 13', price: '', cta: '', interactions: 40 }))
+  for (let i = 0; i < 3; i++)
+    posts.push(
+      row('p' + i, { model: 'iPhone 13', price: '100', cta: 'Na kontakto', interactions: 200 }),
+    )
+  for (let i = 0; i < 3; i++)
+    posts.push(row('q' + i, { model: 'iPhone 13', price: '', cta: '', interactions: 40 }))
   const report = buildReport(posts, [], NOW)
-  const samsung = designAdvice({ model: 'Galaxy S24', template: 'hero', price: '', offer: '', cta: '' }, report)
+  const samsung = designAdvice(
+    { model: 'Galaxy S24', template: 'hero', price: '', offer: '', cta: '' },
+    report,
+  )
   assert.equal(samsung.scope, 'format')
   assert.match(samsung.note, /këtij formati/)
-  const iphone = designAdvice({ model: 'iPhone 13', template: 'hero', price: '100', offer: '', cta: 'Na kontakto' }, report)
+  const iphone = designAdvice(
+    { model: 'iPhone 13', template: 'hero', price: '100', offer: '', cta: 'Na kontakto' },
+    report,
+  )
   assert.equal(iphone.scope, 'category')
 })
 
@@ -325,10 +373,20 @@ test('apply and ignore change only the recommended field', () => {
 
 test('instagram media is accepted only from the connected account response', () => {
   const account = { ig_user_id: '1789' }
-  const ok = ownedMediaUrl(account, { id: '1789', media_url: 'https://scontent.cdninstagram.com/v/photo.jpg' })
+  const ok = ownedMediaUrl(account, {
+    id: '1789',
+    media_url: 'https://scontent.cdninstagram.com/v/photo.jpg',
+  })
   assert.equal(ok.ok, true)
-  assert.equal(ownedMediaUrl(account, { id: '1789', media_url: 'https://evil.example/a.jpg' }).ok, false)
-  assert.equal(ownedMediaUrl(null, { id: '1789', media_url: 'https://scontent.cdninstagram.com/v/a.jpg' }).status, 400)
+  assert.equal(
+    ownedMediaUrl(account, { id: '1789', media_url: 'https://evil.example/a.jpg' }).ok,
+    false,
+  )
+  assert.equal(
+    ownedMediaUrl(null, { id: '1789', media_url: 'https://scontent.cdninstagram.com/v/a.jpg' })
+      .status,
+    400,
+  )
   assert.equal(ownedMediaUrl(account, { id: 'nope' }).status, 404)
 })
 
@@ -338,11 +396,29 @@ test('a cached analysis keeps a separate link for each post', () => {
   assert.equal(link.analysis_id, 'analysis-1')
   assert.equal(keepsSeparatePosts('post-a', 'post-b'), true)
   assert.equal(analysisLink('user-a', 'analysis-1', {}), null)
-  const rows = recommendationRows('user-a', 'post-b', [{ id: 'theme', format: 'feed', scope: 'format', apply: { theme: 'dimer' }, reason: 'seen', sampleSize: 6 }])
+  const rows = recommendationRows('user-a', 'post-b', [
+    {
+      id: 'theme',
+      format: 'feed',
+      scope: 'format',
+      apply: { theme: 'dimer' },
+      reason: 'seen',
+      sampleSize: 6,
+    },
+  ])
   assert.equal(rows.length, 1)
   assert.equal(rows[0].user_id, 'user-a')
   assert.equal(rows[0].theme_id, 'dimer')
   assert.equal(rows[0].algorithm_version, '2')
-  const again = recommendationRows('user-a', 'post-b', [{ id: 'theme', format: 'feed', scope: 'format', apply: { theme: 'dimer' }, reason: 'seen', sampleSize: 6 }])
+  const again = recommendationRows('user-a', 'post-b', [
+    {
+      id: 'theme',
+      format: 'feed',
+      scope: 'format',
+      apply: { theme: 'dimer' },
+      reason: 'seen',
+      sampleSize: 6,
+    },
+  ])
   assert.equal(again[0].dedupe_key, rows[0].dedupe_key)
 })

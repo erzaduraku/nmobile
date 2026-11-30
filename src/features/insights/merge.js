@@ -1,7 +1,14 @@
 // Structured design facts override the model for elements the template actually draws.
 import { emptyVision } from './schema.js'
 
-const OVERRIDE = ['price_visible', 'old_and_new_price', 'discount_badge', 'cta_visible', 'specs_visible', 'multiple_products']
+const OVERRIDE = [
+  'price_visible',
+  'old_and_new_price',
+  'discount_badge',
+  'cta_visible',
+  'specs_visible',
+  'multiple_products',
+]
 
 const SIMPLE = new Set(['plain', 'gradient'])
 const COMPLEX = new Set(['shop', 'lifestyle', 'photo'])
@@ -40,6 +47,7 @@ export function mergeFeatures(structured, vision) {
   }
   const bg = features.background_type
   features.simple_background = SIMPLE.has(bg) ? true : COMPLEX.has(bg) ? false : null
-  if (features.simple_background != null) sources.simple_background = sources.background_type || 'vision'
+  if (features.simple_background != null)
+    sources.simple_background = sources.background_type || 'vision'
   return { features, sources }
 }

@@ -125,38 +125,38 @@ several app logins may connect the same Instagram account.
 
 ## 2. Tables
 
-| Table | Purpose | Browser access (RLS) | Written by |
-|---|---|---|---|
-| `shop_settings` | Logo and contact details shown on posts and captions | Own row: select, insert, update, delete | App |
-| `posts` | Drafts, exported, scheduled and published posts | Own rows, limited by the guard trigger (section 4) | App (content), Edge Functions (Instagram fields, publish states) |
-| `instagram_accounts` | Connected Instagram account and long-lived token | Own row: select (all columns except `access_token`), delete (disconnect) | `instagram-oauth`, token refresh |
-| `instagram_media_stats` | Cached statistics per Instagram media | None (no grants) | `instagram-insights`; read by `instagram-media` |
-| `post_image_analyses` | Cached AI features per image hash and model configuration | Own rows: select | `analyze-post-image` |
-| `post_image_analysis_links` | Which post or media used an analysis | Own rows: select | `analyze-post-image` |
-| `recommendation_snapshots` | History of recommendations shown to the user | Own rows: select, insert; no update or delete | App |
+| Table                       | Purpose                                                   | Browser access (RLS)                                                     | Written by                                                       |
+| --------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| `shop_settings`             | Logo and contact details shown on posts and captions      | Own row: select, insert, update, delete                                  | App                                                              |
+| `posts`                     | Drafts, exported, scheduled and published posts           | Own rows, limited by the guard trigger (section 4)                       | App (content), Edge Functions (Instagram fields, publish states) |
+| `instagram_accounts`        | Connected Instagram account and long-lived token          | Own row: select (all columns except `access_token`), delete (disconnect) | `instagram-oauth`, token refresh                                 |
+| `instagram_media_stats`     | Cached statistics per Instagram media                     | None (no grants)                                                         | `instagram-insights`; read by `instagram-media`                  |
+| `post_image_analyses`       | Cached AI features per image hash and model configuration | Own rows: select                                                         | `analyze-post-image`                                             |
+| `post_image_analysis_links` | Which post or media used an analysis                      | Own rows: select                                                         | `analyze-post-image`                                             |
+| `recommendation_snapshots`  | History of recommendations shown to the user              | Own rows: select, insert; no update or delete                            | App                                                              |
 
 ### Storage buckets
 
-| Bucket | Public | Policy |
-|---|---|---|
-| `posts` | No (signed URLs, 1 hour) | Read and write only inside the folder `<user_id>/` |
-| `logos` | Yes | Write only inside `<user_id>/` |
+| Bucket    | Public                                  | Policy                                                                         |
+| --------- | --------------------------------------- | ------------------------------------------------------------------------------ |
+| `posts`   | No (signed URLs, 1 hour)                | Read and write only inside the folder `<user_id>/`                             |
+| `logos`   | Yes                                     | Write only inside `<user_id>/`                                                 |
 | `ig-temp` | Yes (Instagram must download the image) | No browser write policies; Edge Functions upload and delete under random names |
 
 ## 3. Constraints and indexes
 
-| Object | Rule |
-|---|---|
-| `posts_status_check` | `status` ∈ draft, exported, posted, scheduled, publishing, failed |
-| `posts.type` check | `post` or `story` |
-| `posts_paths_owned` (017) | Every file path is null or starts with `<user_id>/`, has no `..` and no backslash |
-| `post_image_analyses_cache_idx` | Unique (user, image hash, provider, model, prompt version): one analysis per configuration |
-| `post_image_analysis_links_*_idx` | Unique (user, post) and (user, media) |
-| `post_image_analysis_links_target` | A link has a post or a media id |
-| `recommendation_snapshots` unique | (user, dedupe key, algorithm version): the same recommendation is stored once per version |
-| `posts_user_created_idx`, `posts_user_status_updated_idx` | History lists per user and status, newest first |
-| `posts_status_scheduled_at_idx` | Scheduler: due posts |
-| `instagram_accounts_ig_user_id_idx` | Lookups by Instagram account |
+| Object                                                    | Rule                                                                                       |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `posts_status_check`                                      | `status` ∈ draft, exported, posted, scheduled, publishing, failed                          |
+| `posts.type` check                                        | `post` or `story`                                                                          |
+| `posts_paths_owned` (017)                                 | Every file path is null or starts with `<user_id>/`, has no `..` and no backslash          |
+| `post_image_analyses_cache_idx`                           | Unique (user, image hash, provider, model, prompt version): one analysis per configuration |
+| `post_image_analysis_links_*_idx`                         | Unique (user, post) and (user, media)                                                      |
+| `post_image_analysis_links_target`                        | A link has a post or a media id                                                            |
+| `recommendation_snapshots` unique                         | (user, dedupe key, algorithm version): the same recommendation is stored once per version  |
+| `posts_user_created_idx`, `posts_user_status_updated_idx` | History lists per user and status, newest first                                            |
+| `posts_status_scheduled_at_idx`                           | Scheduler: due posts                                                                       |
+| `instagram_accounts_ig_user_id_idx`                       | Lookups by Instagram account                                                               |
 
 ## 4. Business rules in the database (migration 020)
 
@@ -175,9 +175,9 @@ The `posts_guard` trigger checks every insert, update and delete made by browser
 
 ### Limits
 
-| Function | Meaning |
-|---|---|
-| `post_limit(status)` | 5 drafts, 20 posted rows per user |
+| Function                                     | Meaning                                                        |
+| -------------------------------------------- | -------------------------------------------------------------- |
+| `post_limit(status)`                         | 5 drafts, 20 posted rows per user                              |
 | `posts_over_limit(status, keep, user, room)` | The rows beyond the limit, oldest first, with their file paths |
 
 `posts_over_limit` is the single rule used by the app (before saving, so it can delete files first), by

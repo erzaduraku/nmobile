@@ -4,10 +4,13 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 
 const photo = join(mkdtempSync(join(tmpdir(), 'nmobile-options-')), 'phone.png')
-writeFileSync(photo, Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAGElEQVR4nGP8z8Dwn4EIwDiqEAYGBob4DAAAnQMD/8s1c0sAAAAASUVORK5CYII=',
-  'base64',
-))
+writeFileSync(
+  photo,
+  Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAGElEQVR4nGP8z8Dwn4EIwDiqEAYGBob4DAAAnQMD/8s1c0sAAAAASUVORK5CYII=',
+    'base64',
+  ),
+)
 
 async function openEditor(page) {
   await page.goto('/')
@@ -22,7 +25,12 @@ async function openEditor(page) {
   await expect(page.getByText('Hapi 4 nga 5')).toBeVisible()
 }
 
-const field = (page, heading) => page.locator('div').filter({ has: page.getByText(heading, { exact: true }) }).filter({ has: page.getByRole('button', { name: 'Add', exact: true }) }).last()
+const field = (page, heading) =>
+  page
+    .locator('div')
+    .filter({ has: page.getByText(heading, { exact: true }) })
+    .filter({ has: page.getByRole('button', { name: 'Add', exact: true }) })
+    .last()
 const press = (locator) => locator.evaluate((el) => el.click())
 
 async function manage(page, root) {
@@ -56,7 +64,9 @@ async function exerciseField(page, heading, name, text, chip = text) {
   await removeOption(page, root, chip)
 }
 
-test('every editable chip field adds, selects, deletes and keeps its own options', async ({ page }) => {
+test('every editable chip field adds, selects, deletes and keeps its own options', async ({
+  page,
+}) => {
   test.setTimeout(150_000)
   await openEditor(page)
 
@@ -73,7 +83,8 @@ test('every editable chip field adds, selects, deletes and keeps its own options
   for (const [heading, name, value, chip] of [
     ['Kapaciteti (opsional)', 'Kapaciteti', '2TB', '2TB'],
     ['Teksti i butonit', 'Teksti i butonit', 'Thirre tani', 'Thirre tani'],
-  ]) await exerciseField(page, heading, name, value, chip)
+  ])
+    await exerciseField(page, heading, name, value, chip)
 
   await press(page.getByRole('button', { name: 'Më shumë detaje' }))
   for (const [heading, name, value, chip] of [
@@ -87,7 +98,8 @@ test('every editable chip field adds, selects, deletes and keeps its own options
     ['Ekrani', 'Ekrani', '7.2"', '7.2"'],
     ['Gjendja', 'Gjendja', 'I ri me kuti', 'I ri me kuti'],
     ['Shënime', 'Shënimet', 'Kuti origjinale', 'Kuti origjinale'],
-  ]) await exerciseField(page, heading, name, value, chip)
+  ])
+    await exerciseField(page, heading, name, value, chip)
 
   const selected = await addOption(page, capacity, 'Kapaciteti', '2TB')
   await press(selected)

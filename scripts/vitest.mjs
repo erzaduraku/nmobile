@@ -9,6 +9,8 @@ import { dirname, join } from 'node:path'
 const upper = (p) => p.replace(/^[a-z]:/, (d) => d.toUpperCase())
 const cwd = upper(process.cwd())
 // The bin path must use the same drive-letter case, or Vitest is still loaded from "c:\...".
-const bin = upper(join(dirname(createRequire(import.meta.url).resolve('vitest/package.json')), 'vitest.mjs'))
+const bin = upper(
+  join(dirname(createRequire(import.meta.url).resolve('vitest/package.json')), 'vitest.mjs'),
+)
 const r = spawnSync(process.execPath, [bin, ...process.argv.slice(2)], { cwd, stdio: 'inherit' })
 process.exit(r.status ?? 1)
