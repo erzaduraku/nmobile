@@ -1,82 +1,396 @@
-# N Mobile – Postime për Instagram
+# N Mobile – Instagram Post Studio
 
-Aplikacion web (PWA) për dyqanin **N Mobile**: ngarko foton e telefonit, zgjidh Post/Story, template-in dhe temën, shkruaj çmimin dhe poste në Instagram me caption të gatshëm.
+N Mobile is a Progressive Web App (PWA) for a mobile-phone retail shop. A shop employee uploads a product photo. The app removes the background, places the product into a branded template and writes the Instagram caption. The post can then be downloaded, shared, published to Instagram, or scheduled. After posts are published, the app reads Instagram statistics and suggests which templates, themes and formats perform best.
 
-## Si ta nisësh (kompjuter)
+The user interface is in Albanian. The code, comments and technical documentation are in English.
 
-Duhet Node.js 18+.
+---
 
-```bash
-npm install        # instalon paketat (vetëm herën e parë)
-npm run dev        # nis aplikacionin për zhvillim → http://localhost:5173
-npm test           # teste të algoritmit (node --test), pa Instagram dhe pa Groq
-npm run lint       # ESLint: no-undef dhe rregullat e React hooks. `no-unused-vars` dhe `exhaustive-deps` janë të fikura, që të mos rishkruhet krejt kodi ekzistues.
+## Table of Contents
 
-`npm audit` (pa `--force`) lë 11 varësi: esbuild/vite janë të serverit të zhvillimit dhe rregullimi i tyre ngre Vite në version të papajtueshëm; zod vjen nga `@imgly/background-removal` dhe rregullimi i detyruar e ul atë bibliotekë; të tjerat (fast-uri, glob, minimatch, postcss-selector-parser, serialize-javascript) janë transitive. Nuk janë rregulluar me ndryshim që thyen varësitë.
-npm run build      # krijon versionin final në folderin dist/
-npm run preview    # shfaq versionin final → http://localhost:4173
+1. [Purpose and Objectives](#1-purpose-and-objectives)
+2. [Key Features](#2-key-features)
+3. [Technology Stack](#3-technology-stack)
+4. [System Architecture](#4-system-architecture)
+5. [Folder Structure](#5-folder-structure)
+6. [Prerequisites](#6-prerequisites)
+7. [Installation and Setup](#7-installation-and-setup)
+8. [Environment Variables](#8-environment-variables)
+9. [Database Setup and Migrations](#9-database-setup-and-migrations)
+10. [Running the Application](#10-running-the-application)
+11. [API Reference (Edge Functions)](#11-api-reference-edge-functions)
+12. [Authentication and Authorization](#12-authentication-and-authorization)
+13. [Testing](#13-testing)
+14. [Deployment](#14-deployment)
+15. [CI/CD](#15-cicd)
+16. [Screenshots](#16-screenshots)
+17. [Known Limitations and Future Work](#17-known-limitations-and-future-work)
+18. [Further Documentation](#18-further-documentation)
+
+---
+
+## 1. Purpose and Objectives
+
+Small shops post product offers on Instagram every day. Doing this by hand means editing a photo, designing a layout, writing a caption with hashtags and contact details, and publishing at the right time.
+
+The project aims to:
+
+- **Make post creation fast and consistent.** A post is made in five guided steps from one photo.
+- **Publish directly.** Posts go to the shop's Instagram account (feed or story), immediately or at a scheduled time.
+- **Keep work safe.** Drafts are saved automatically and synced between devices for signed-in users.
+- **Learn from results.** The app collects engagement statistics and gives data-based recommendations.
+- **Keep each shop's data private.** Data is isolated per user at the database level using Row Level Security.
+
+## 2. Key Features
+
+| Area | Functionality | Main source |
+|---|---|---|
+| Photo | Upload, automatic downscaling, background removal in the browser (flood fill for plain backgrounds, ML model otherwise), undo to the original | `src/features/editor/PhotoTab.jsx`, `src/lib/bgRemove.js`, `src/lib/canvas/draw.js` |
+| Templates | 14 designs, each in Post (1080×1350) and Story (1080×1920) formats. The preview and the export use the same renderer | `src/features/templates/` |
+| Themes | Seasonal and holiday palettes; a theme is suggested from the current date | `src/features/themes/themes.json`, `themes.js` |
+| Details | Model (auto-capitalized), price, offer, structured specs (RAM, storage, camera, battery, screen), model code, region, "No Active", colors, condition and more. Reusable option chips | `src/features/editor/DetailsTab.jsx`, `options.js`, `specFields.js` |
+| Caption | Generated caption with hashtags, contact footer and Instagram length and tag limits | `src/features/editor/caption.js` |
+| Drafts | Autosaved 2.5 s after the last edit. Up to 5 drafts per user, oldest removed first | `src/hooks/useEditor.jsx`, `src/features/posts/postsApi.js` |
+| Export | Download PNG/JPEG or use the system share sheet | `src/features/editor/PublishTab.jsx` |
+| Instagram publishing | Connect a professional account with OAuth, publish feed posts or stories | `src/features/instagram/instagram.js`, `supabase/functions/instagram-*` |
+| Scheduling | Plan a post for a time in the shop's time zone (Europe/Budapest). A server job publishes it | `src/features/posts/ScheduleModal.jsx`, `supabase/functions/instagram-scheduler` |
+| Post history | All / Drafts / Posted, including posts made outside the app, with statistics and links to Instagram | `src/features/posts/PostsTab.jsx`, `HomePage.jsx` |
+| Insights | Engagement metrics, AI image analysis, pattern detection and recommendations per format | `src/features/insights/`, `supabase/functions/analyze-post-image` |
+| Settings | Shop logo, phone, WhatsApp, address, Instagram handle; connect or disconnect Instagram | `src/features/settings/` |
+| Device-only mode | Works without an account or backend; data stays in localStorage and IndexedDB | `src/app/App.jsx`, `src/lib/photoStore.js` |
+| PWA | Installable on Android and iOS, offline app shell | `vite.config.js` (vite-plugin-pwa) |
+
+## 3. Technology Stack
+
+### Frontend
+| Technology | Role |
+|---|---|
+| React 18 | User interface (function components and hooks) |
+| Vite 6 | Dev server and production bundler |
+| Tailwind CSS 3, PostCSS, Autoprefixer | Styling |
+| lucide-react | Icons |
+| @fontsource (Inter, Montserrat, Bebas Neue, Barlow Condensed, Playfair Display) | Self-hosted fonts for templates |
+| HTML Canvas 2D | Template rendering and export |
+| @imgly/background-removal, onnxruntime-web | Machine-learning background removal in the browser |
+| vite-plugin-pwa / Workbox 7 | Service worker and web app manifest |
+| IndexedDB, localStorage | Offline drafts, photos and preferences |
+
+### Backend
+| Technology | Role |
+|---|---|
+| Supabase Auth | Email and password accounts, email confirmation, password reset |
+| Supabase PostgREST | Direct, RLS-protected access from the browser to the database |
+| Supabase Storage | Private `posts` bucket (signed URLs), public `logos` and `ig-temp` buckets |
+| Supabase Edge Functions (Deno, TypeScript) | Server logic that needs secrets: Instagram OAuth, publishing, statistics, scheduler, AI analysis |
+| Instagram Graph API (Instagram Login) | Publishing and insights |
+| Groq API (vision model) | Visual feature extraction from post images |
+
+### Database
+| Technology | Role |
+|---|---|
+| PostgreSQL (Supabase) | Data storage |
+| Row Level Security, column-level grants | Per-user authorization |
+| PL/pgSQL triggers | Limits on drafts, posted rows and cached statistics |
+| pg_cron, pg_net, Supabase Vault | Calls the scheduler every 5 minutes using a secret stored in Vault |
+
+### Tooling
+| Tool | Role |
+|---|---|
+| ESLint 9 (react, react-hooks plugins) | Linting |
+| Vitest 4, jsdom, fake-indexeddb | Unit and component tests |
+| Node.js built-in test runner (`node --test`) | Algorithm and guard tests |
+| Playwright | End-to-end tests |
+| GitHub Actions, CodeQL, Gitleaks, Dependabot | CI and security scanning |
+| sharp, Node scripts that drive Chrome (`scripts/`) | Icon generation, template renders, UI screenshots |
+
+## 4. System Architecture
+
+N Mobile uses a **Backend-as-a-Service** architecture. There is no custom application server:
+
+- Simple data reads and writes (posts, settings) go straight from the browser to Supabase's REST layer (PostgREST). Row Level Security policies in PostgreSQL decide what each user may access.
+- Operations that need a secret (Instagram tokens, the Groq key) or must run without a user (scheduling) are Supabase Edge Functions.
+
+```
+┌──────────────────────────── Browser / installed PWA ────────────────────────────┐
+│ React UI ─ useEditor (state) ─ Canvas templates ─ background removal (WASM)      │
+│ localStorage / IndexedDB (device-only mode, offline drafts)                      │
+└───────────────┬──────────────────────────────┬───────────────────────────────────┘
+                │ supabase-js (JWT)            │ functions.invoke (JWT)
+                ▼                              ▼
+┌───────────── Supabase ───────────────────────────────────────────────────────────┐
+│ Auth │ PostgREST + RLS │ Storage (posts, logos, ig-temp) │ Edge Functions (Deno) │
+│ PostgreSQL: shop_settings, posts, instagram_accounts, instagram_media_stats,     │
+│             post_image_analyses, post_image_analysis_links,                     │
+│             recommendation_snapshots                                             │
+│ pg_cron ──(every 5 min, Vault secret)──▶ instagram-scheduler                     │
+└──────────────────────────────────────────┬───────────────────────────────────────┘
+                                           ▼
+                         Instagram Graph API        Groq vision API
 ```
 
-Skripte për zhvillim (në `scripts/`, kërkojnë Google Chrome): `npm run icons` (ikonat e PWA-së), `npm run render-test` (PNG për çdo template × lloj × temë; në Windows përdor Chrome-in e instaluar, ose `CHROME` me shtegun e shfletuesit; dalja shkon te folderi i përkohshëm nëse `OUT` nuk është vendosur). `WHITE=1` / `NOPRICE=1` janë variante. `node scripts/ui-screens.mjs` (pamje të ekraneve), `node scripts/logo-sheet.mjs` (fleta e logos).
+### Main data flows
 
-Arkitektura: shiko `docs/ARCHITECTURE.md`. Instagrami: `docs/INSTAGRAM_SETUP.md`.
+- **Create a post.** Photo → `useEditor` → `PostCanvas` → `renderTo(canvas, template, type, theme, data)` → blob. The same function draws the preview and the exported file.
+- **Save a draft.** `savePost()` uploads files to `posts/<user_id>/…`, then upserts the `posts` row. The client generates the row id, so retries never create duplicates.
+- **Publish now.** The browser sends a JPEG to `instagram-publish`. The function uploads it to the temporary public bucket `ig-temp`, creates a media container, waits until the container is `FINISHED`, publishes it, and deletes the temporary file.
+- **Scheduled publish.** pg_cron → `instagram-scheduler` (checks the Vault secret). The scheduler locks the row by changing it from `scheduled` to `publishing`, publishes it, and stores `ig_media_id`.
+- **Insights.** `instagram-insights` and `instagram-media` cache statistics. `analyze-post-image` caches AI features keyed by image hash. The client-side modules in `src/features/insights/` compute patterns and recommendations, which are saved in `recommendation_snapshots`.
 
-## Hyrja me llogari (Supabase)
+A more detailed description is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-Aplikacioni ka hyrje me email + fjalëkalim (Hyr / Regjistrohu / Harrova fjalëkalimin). Logoja ruhet në llogari, që të jenë njësoj në çdo telefon (dhe ruhen edhe në pajisje si rezervë).
+## 5. Folder Structure
 
-1. Krijo një projekt falas në https://supabase.com.
-2. Te **SQL Editor → New query**, ngjit krejt përmbajtjen e `supabase/schema.sql` dhe shtyp **Run**. Krijohet tabela `shop_settings` me RLS (secili përdorues sheh vetëm të dhënat e veta) dhe bucket-i opsional `logos`.
-3. Te **Project Settings → API** kopjo *Project URL* dhe kodin *anon public*.
-4. Kopjo `.env.example` si `.env.local` dhe plotësoji:
-   ```
-   VITE_SUPABASE_URL=https://xxxx.supabase.co
-   VITE_SUPABASE_ANON_KEY=eyJ...
-   ```
-5. Te **Authentication → URL Configuration** vendos *Site URL* adresën e aplikacionit (p.sh. `http://localhost:5173` ose linkun e Vercel), që linqet e emailit (konfirmimi, fjalëkalimi i ri) të kthehen te aplikacioni.
-6. Rinise `npm run dev`. Në Vercel/Netlify shto të njëjtat dy variabla te *Environment Variables*.
+```
+nmobile/
+├── .github/
+│   ├── workflows/            ci.yml, codeql.yml, security.yml, supabase-security.yml
+│   └── dependabot.yml
+├── docs/
+│   ├── ARCHITECTURE.md       Architecture notes
+│   └── INSTAGRAM_SETUP.md    Meta / Instagram app setup
+├── e2e/                      Playwright end-to-end tests
+├── public/                   PWA icons and favicon
+├── scripts/                  Icon generation, template render tests, UI screenshots
+├── src/
+│   ├── main.jsx              Entry point (fonts, mounts <App>)
+│   ├── index.css             Tailwind layers and shared classes
+│   ├── app/                  App.jsx (auth gate), Editor.jsx (screens, navigation), tabs.js
+│   ├── hooks/useEditor.jsx   Editor state and actions
+│   ├── components/ui/        Reusable UI: Modal, Spinner, Logo, PostCanvas, OptionChips, ImageLightbox
+│   ├── features/
+│   │   ├── auth/             Sign in / sign up / reset, set new password
+│   │   ├── editor/           Photo, Template, Details, Publish steps; caption and option logic
+│   │   ├── templates/        Template registry, shared drawing kits, one file per design
+│   │   ├── themes/           Theme data and theme picker
+│   │   ├── posts/            Home page, post history, scheduling, Supabase posts API, limits
+│   │   ├── instagram/        OAuth, publishing and media client; security guards
+│   │   ├── insights/         Metrics, patterns, recommendations, reports
+│   │   └── settings/         Shop settings page and API
+│   └── lib/                  Supabase client, storage helpers, IndexedDB, canvas utilities
+├── supabase/
+│   ├── schema.sql            Initial schema (same as migration 001)
+│   ├── migrations/           001–019 numbered SQL migrations + README
+│   └── functions/            Edge Functions and _shared helpers
+├── .env.example              Template for local environment variables
+├── vite.config.js, vitest.config.js, playwright.config.js, eslint.config.js,
+└── tailwind.config.js, postcss.config.js
+```
 
-**Migrimet e databazës:** ndryshimet e reja janë në `supabase/migrations/` (shiko `supabase/migrations/README.md`). `001_initial.sql` është kopje e `schema.sql` (tashmë i ekzekutuar) – ekzekuto me radhë vetëm skedarët e rinj, p.sh. `002_posts.sql`.
+## 6. Prerequisites
 
-Pa `.env.local` aplikacioni prapë ndërtohet dhe punon: shfaq mesazhin “Hyrja nuk është konfiguruar” dhe lejon “Vazhdo pa llogari” (të dhënat ruhen vetëm në pajisje).
+| Requirement | Version / notes |
+|---|---|
+| Node.js | 22 is the version used in CI (`.github/workflows/ci.yml`); 18+ is the minimum for Vite 6 |
+| npm | Bundled with Node.js |
+| Supabase project | Free tier is enough. Optional: the app runs in device-only mode without it |
+| Supabase CLI | Only for deploying Edge Functions and setting secrets |
+| Meta developer app (Instagram API with Instagram Login) | Only for direct Instagram publishing and insights |
+| Groq API key | Only for AI image analysis |
+| Google Chrome | Only for the helper scripts in `scripts/` |
 
-## Analiza e postimeve dhe rekomandimet
+## 7. Installation and Setup
 
-Krahasimet e promovimit dhe të angazhimit bëhen veç e veç për Postim, Reel dhe Story. Një metrikë që mungon nuk kthehet në zero. Rekomandimet vijnë vetëm kur një grup ka të paktën 3 postime në secilën anë dhe një hendek prej 15%. Kategoria (iPhone, Samsung, telefon tjetër, aksesor) përdoret kur ka mjaft të dhëna; përndryshe përdoret mesatarja e formatit dhe kjo thuhet hapur.
+```bash
+git clone <repository-url>
+cd nmobile
+npm install
+cp .env.example .env.local     # then fill in the values (see section 8)
+npm run dev                     # http://localhost:5173
+```
 
-Fotoja lexohet nga funksioni `analyze-post-image` me Groq (`GROQ_API_KEY` vetëm si secret i funksionit). `IMAGE_ANALYSIS_MODEL` është opsionale. Versioni i promptit është `2`. Rezultati ruhet sipas hash-it të fotos; tabela `post_image_analysis_links` (migrimi 018) e lidh të njëjtën analizë me çdo postim që e përdor, pa ia kaluar `post_id` një postimi tjetër. Për një postim të Instagramit, funksioni e lexon median me tokenin e llogarisë së lidhur dhe shpërfill URL-në që dërgon shfletuesi.
+If `.env.local` is missing or empty, the app still starts. It shows "Hyrja nuk është konfiguruar" (sign-in not configured) and offers **"Vazhdo pa llogari"** (continue without an account), which stores everything on the device.
 
-Rekomandimet e shfaqura ruhen te `recommendation_snapshots` (migrimi 019). Përdoruesi sheh dhe shton vetëm rreshtat e vet. Version i ri i algoritmit shton rreshta të rinj dhe nuk i zëvendëson të vjetrit.
+### Supabase project setup
+1. Create a project at <https://supabase.com>.
+2. Apply the database migrations (section 9).
+3. In **Project Settings → API**, copy the *Project URL* and the *anon public* key into `.env.local`.
+4. In **Authentication → URL Configuration**, set the *Site URL* to the app's address (for example `http://localhost:5173` or your Vercel URL). Confirmation and password-reset emails link back to this address.
+5. Restart `npm run dev`.
 
-Publikimi në Vercel mbetet si më parë (`dist/`). Migrimet e reja ekzekutohen me dorë në Supabase, pastaj `supabase functions deploy analyze-post-image`. Nuk ka çelësa realë në këtë dokument.
+### Instagram and AI setup (optional)
+Follow [`docs/INSTAGRAM_SETUP.md`](docs/INSTAGRAM_SETUP.md) to create the Meta app, set the function secrets and deploy the Edge Functions (see also section 14).
 
-## Si ta instalosh në telefon
+## 8. Environment Variables
 
-PWA instalohet vetëm përmes **HTTPS** (ose localhost).
+### Frontend (`.env.local`, read by Vite at build time)
+These values end up in the browser bundle. They are public by design. Never put secrets here.
 
-1. **Rekomandohet:** publikoje falas në **Vercel** ose **Netlify** (lidh repon nga GitHub, ose tërhiq folderin `dist/` te app.netlify.com/drop). Merr një link `https://...`.
-2. Hape linkun në telefon:
-   - **Android (Chrome):** menyja ⋮ → *Shto në ekranin kryesor / Instalo aplikacionin*.
-   - **iPhone (Safari):** butoni Shpërnda → *Shto në ekranin bazë*.
-3. Për provë në të njëjtin rrjet Wi‑Fi: `npm run dev` dhe hap në telefon adresën `http://IP-e-kompjuterit:5173` (funksionon, por pa instalim PWA dhe pa “Posto në Instagram”, sepse këto kërkojnë HTTPS).
+| Variable | Required | Description |
+|---|---|---|
+| `VITE_SUPABASE_URL` | For accounts | Supabase project URL |
+| `VITE_SUPABASE_ANON_KEY` | For accounts | Supabase anon (public) key. RLS protects the data |
+| `VITE_INSTAGRAM_APP_ID` | For Instagram | Instagram app id used to start OAuth |
+| `VITE_INSTAGRAM_REDIRECT_URI` | For Instagram | OAuth redirect URL. Must be the app's own origin |
 
-## Përdorimi
+### Edge Function secrets (set with `supabase secrets set`, never with the `VITE_` prefix)
 
-- **Kryefaqja** → butoni i madh **Krijo postim të ri** dhe postimet e fundit.
-- Redaktori ka 5 hapa me shirit progresi dhe butonin **Vazhdo** poshtë: **Foto → Template → Tema → Detajet → Posto**.
-- **Postimet** – historia (Edito / Fshi). **Cilësime** – lidhja me Instagramin, logoja, llogaria.
+| Secret | Used by | Description |
+|---|---|---|
+| `INSTAGRAM_APP_ID` | instagram-oauth | Instagram app id |
+| `INSTAGRAM_APP_SECRET` | instagram-oauth | Instagram app secret |
+| `INSTAGRAM_REDIRECT_URI` | instagram-oauth | Must match `VITE_INSTAGRAM_REDIRECT_URI` |
+| `GROQ_API_KEY` | analyze-post-image | Groq API key. Without it, analysis returns `{ configured: false }` |
+| `IMAGE_ANALYSIS_MODEL` | analyze-post-image | Optional model override |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | all functions | Provided automatically by Supabase |
 
-Templates (secili Post 1080×1350 dhe Story 1080×1920, me çdo temë): **Hero i kuq, E kuqe e plotë, Studio, Katalog i bardhë, Bento, Ofertë, Sot në stok, Diagonale, Detaj, Dy produkte, Çmimi si hero, Specifikime, Karta**.
+The scheduler secret is created inside Supabase Vault by migration `015` and is never stored in the repository. `.env.example` contains placeholders only; `.env` and `.env.local` are git-ignored.
 
-Temat janë te `src/features/themes/themes.json` (Standard, Stinët, Festat); aplikacioni sugjeron temën sipas datës. Kontakti i dyqanit (telefon, WhatsApp, adresë, Instagram) vendoset te Cilësime.
-Detajet: modeli (shkronjat rregullohen vetë, p.sh. “iphone 18 pro” → “iPhone 18 Pro”), çmimi (opsional), oferta (“20” → “-20%”), specifikat, info/garancion, teksti i butonit.
+## 9. Database Setup and Migrations
 
-## Shënime
+Migrations are plain SQL files in `supabase/migrations/`, numbered `001`–`019`. They are written to be **idempotent** (safe to run again). Apply them **in order** in the Supabase dashboard: **SQL Editor → New query → paste → Run**.
 
-- “Posto në Instagram” hap menynë e ndarjes së telefonit me foton; zgjidh Instagram (Feed ose Story). Caption-i kopjohet automatikisht – ngjite në Instagram.
-- Nëse shfletuesi nuk e mbështet ndarjen e fotove, fotoja shkarkohet dhe caption-i kopjohet.
+| Migration | Purpose |
+|---|---|
+| 001 | `shop_settings` table, RLS, public `logos` bucket (same as `schema.sql`) |
+| 002 | `posts` table, RLS, private `posts` bucket with per-user folder policies |
+| 003 | `instagram_accounts` (the token column cannot be read by browser roles), `ig-temp` bucket |
+| 004–009 | Draft status, device fields, `extra` JSON, permalink, second photo, `exported` status, original photo |
+| 010–012 | Cached Instagram statistics, granted scopes, shared media statistics, deleted-on-Instagram flag |
+| 013–014 | Triggers limiting drafts (5), posted rows (20) and cached statistics (20 per account) |
+| 015 | Scheduling statuses, pg_cron job, Vault secret, `check_scheduler_secret()` |
+| 016, 018 | AI image analysis cache and links to posts or media |
+| 017 | CHECK constraint: every file path must sit in the owner's folder |
+| 019 | `recommendation_snapshots` (insert and read own rows only) |
 
-## Drafte dhe fushat e reja
-- Te **Detajet**: Specifikat si fusha të veçanta (RAM, Memoria, Kamera, Bateria, Ekrani – zgjidh ose shkruaj; në foto dalin deri në 4 me ikonë). *Kodi i modelit* (p.sh. A3717), *Versioni / Rajoni* (CE me flamurin e BE-së, US, LL/A, JP, Global ose tekst tjetër) dhe *No Active*. Dalin në foto dhe në caption.
-- Puna ruhet vetë si **draft** (ose me “Ruaj si draft”). Te **Postimet**: Të gjitha / Draftet / Të postuara. Kur shkarkon ose poston, drafti bëhet “Postuar”.
-- Në Supabase ekzekuto me radhë `supabase/migrations/002_posts.sql`, `003_instagram.sql`, `004_drafts.sql`, `005_extra_fields.sql` (SQL Editor).
+Rules (from `supabase/migrations/README.md`):
+- Never edit a migration that has already been applied. Every change is a new numbered file.
+- **Migration 015 contains the production project URL** in the cron job (`015_scheduled_posts.sql`). Change it to your project's URL before you run it on another project.
+
+**Main tables:** `shop_settings` (1:1 with user), `posts` (N per user), `instagram_accounts` (1:1 with user), `instagram_media_stats` (per Instagram account and media), `post_image_analyses` → `post_image_analysis_links` → `posts`, `recommendation_snapshots` → `posts`. All user tables reference `auth.users(id)` with `on delete cascade`.
+
+## 10. Running the Application
+
+| Command | Description |
+|---|---|
+| `npm run dev` | Vite dev server on all interfaces (`--host`), port 5173 |
+| `npm run build` | Production build into `dist/`, including the service worker |
+| `npm run preview` | Serves the production build on port 4173 |
+| `npm run lint` | ESLint over `src`, `scripts`, `e2e` and the config files |
+| `npm test` | Vitest unit tests, then `node --test` tests |
+| `npm run test:coverage` | Same, with V8 coverage |
+| `npm run test:e2e` | Playwright end-to-end tests (starts its own dev server on port 5199) |
+| `npm run icons` | Generates the PWA icons |
+| `npm run render-test` | Renders every template × format × theme to PNG (needs Chrome; set `CHROME` to the browser path if needed and `OUT` for the output folder; `WHITE=1` and `NOPRICE=1` are variants) |
+
+The "backend" does not need to run locally: the frontend talks to the hosted Supabase project configured in `.env.local`. Edge Functions are deployed to Supabase (section 14).
+
+**Testing on a phone on the same Wi-Fi.** Open `http://<computer-ip>:5173`. The app works, but PWA installation and the share sheet need HTTPS, so they are not available this way.
+
+## 11. API Reference (Edge Functions)
+
+All functions are `POST` endpoints at `https://<project>.supabase.co/functions/v1/<name>`. User-facing functions need `Authorization: Bearer <user access token>`. The frontend sends this header automatically through `supabase.functions.invoke`. Errors are returned as `{ error: string }`, with an optional `code`.
+
+| Function | Auth | Request body | Response |
+|---|---|---|---|
+| `instagram-oauth` | User JWT | `{ code }` | `{ username, scopes, missingInsights }`. Exchanges the code for a long-lived token and stores it server-side |
+| `instagram-publish` | User JWT | `{ image: <JPEG data URL>, caption, type: 'post' \| 'story' }` | `{ id, permalink }` |
+| `instagram-media` | User JWT | `{ limit?: ≤100, known?: string[] }` | `{ account, media[], deleted[] }`. Feed and active stories, with cached statistics |
+| `instagram-insights` | User JWT | `{ items: [{ id, media_id }] }` (max 60) | `{ stats, needsReconnect, errors, deleted }` |
+| `instagram-permalink` | User JWT | `{ items: [{ id, media_id?, caption?, at? }] }` (max 30) | `{ links, profile }` |
+| `analyze-post-image` | User JWT | `{ post_id }` or `{ media_id }` | `{ configured, cached, analysis, link }`. Returns 429 when the Groq limit is reached |
+| `instagram-refresh` | `Bearer <service role key>` | – | `{ refreshed }`. Refreshes tokens that expire within 10 days |
+| `instagram-scheduler` | `x-scheduler-secret` header (Vault) | – | `{ processed, results }`. Called by pg_cron |
+
+Direct database access from the client (through `supabase-js`, protected by RLS) is in `src/features/posts/postsApi.js`, `src/features/settings/settingsApi.js`, `src/features/instagram/instagram.js` and `src/features/insights/api.js`.
+
+## 12. Authentication and Authorization
+
+- **Authentication.** Supabase Auth with email and password: sign up with email confirmation, sign in, password reset (`src/features/auth/`). The session is managed by `supabase-js`. `App.jsx` shows the login screen until a session exists, and loads the editor lazily after login.
+- **Row Level Security.** RLS is enabled on every table. Users can select, insert, update and delete only rows where `user_id = auth.uid()`. Tables written only by the server (`post_image_analyses`, `post_image_analysis_links`, `instagram_media_stats`) give clients read access or none.
+- **Secret isolation.** `instagram_accounts.access_token` is excluded from the column grants for the `authenticated` role, so the browser cannot read it. Only Edge Functions read it, using the service role.
+- **Storage.** Files must be in a folder named after the user's id. Migration 017 also enforces this on the paths stored in `posts`.
+- **Edge Functions.** Each user-facing function checks the JWT itself (`userFrom()` in `_shared/common.ts`) and filters every query by that user's id. The scheduler is protected by a random secret stored in Vault.
+- **Instagram OAuth.** A random `state` value is stored before the redirect. The callback is rejected when the state is missing or different.
+- **Roles.** There is one role: the shop account. There is no admin role.
+
+## 13. Testing
+
+| Type | Tool | Location | Run |
+|---|---|---|---|
+| Unit and component | Vitest (+ jsdom, fake-indexeddb) | `src/**/*.test.js(x)` | `node scripts/vitest.mjs run` (used by `npm test`) |
+| Algorithm and guards | `node --test` | `src/features/insights/insights.test.js`, `src/features/posts/guards.test.js` | `node --test <files>` |
+| End-to-end | Playwright (Chromium) | `e2e/*.spec.js` | `npm run test:e2e` |
+
+Before the first E2E run, install the browser with `npx playwright install chromium`.
+
+What is covered: caption generation, option lists, insights metrics and patterns, promotion scoring, scheduling time-zone logic, draft and posted limits, device draft storage, the IndexedDB photo store, background removal, OAuth state and storage-path guards, and the main editor flows (load, photo, template, draft restore, export).
+
+**Current status and scope:**
+- E2E tests run with the Supabase variables cleared on purpose (`playwright.config.js`), so they test device-only mode and never use real credentials.
+- Edge Functions and RLS policies have no automated tests yet.
+- `npm test` runs 70 Vitest tests in 13 files and 23 `node --test` tests. Line coverage is about 18%, because the canvas templates and React screens are covered by E2E tests rather than unit tests.
+- Vitest is started through `scripts/vitest.mjs`. On Windows, a working directory with a lowercase drive letter (`c:\...`, as the VS Code terminal opens it) makes Vitest 4 load its runner twice, and every suite fails with `Cannot read properties of undefined (reading 'config')`. The launcher changes the drive letter to uppercase. On Linux and macOS it does nothing.
+
+## 14. Deployment
+
+There is no Docker configuration. The app is a static site plus Supabase.
+
+### Frontend (Vercel or Netlify)
+1. Connect the GitHub repository (or upload the `dist/` folder to Netlify Drop).
+2. Build command: `npm run build`. Output directory: `dist`.
+3. Add `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and, optionally, the two `VITE_INSTAGRAM_*` variables.
+4. Add the deployed URL to Supabase **Authentication → URL Configuration**, and as the OAuth redirect URL in the Meta app.
+
+### Backend (Supabase)
+```bash
+supabase login
+supabase link --project-ref <project-ref>
+supabase secrets set INSTAGRAM_APP_ID=... INSTAGRAM_APP_SECRET=... INSTAGRAM_REDIRECT_URI=https://<your-app>/
+supabase secrets set GROQ_API_KEY=...            # optional
+supabase functions deploy instagram-oauth
+supabase functions deploy instagram-publish
+supabase functions deploy instagram-media
+supabase functions deploy instagram-insights
+supabase functions deploy instagram-permalink
+supabase functions deploy instagram-refresh
+supabase functions deploy analyze-post-image
+supabase functions deploy instagram-scheduler --no-verify-jwt
+```
+`instagram-scheduler` is called by pg_cron without a user JWT; it authenticates with its own `x-scheduler-secret` header. Database migrations are applied manually (section 9).
+
+### Installing on a phone
+The PWA installs only over HTTPS.
+- **Android (Chrome):** menu ⋮ → *Add to Home screen / Install app*.
+- **iPhone (Safari):** Share → *Add to Home Screen*.
+
+## 15. CI/CD
+
+| Workflow | Trigger | Steps |
+|---|---|---|
+| `ci.yml` | Push / PR to `main` | `npm ci` → lint → tests with coverage → build → Playwright E2E |
+| `codeql.yml` | Push / PR to `main`, weekly | CodeQL `security-extended` analysis for JavaScript/TypeScript |
+| `security.yml` | Push / PR to `main`, weekly | Gitleaks secret scan, `npm audit --audit-level=high`, dependency review on PRs |
+| `supabase-security.yml` | PRs that change `supabase/**`, manual | Local Supabase → `db lint` → security advisors → `supabase test db` |
+| `dependabot.yml` | Weekly | npm and GitHub Actions updates |
+
+There is no automated deployment. Vercel builds from the repository if connected, and Edge Functions and migrations are deployed by hand. `supabase-security.yml` needs a `supabase/config.toml` and database tests in `supabase/tests/`, and neither is in the repository yet.
+
+## 16. Screenshots
+
+The repository does not contain screenshots. To generate them from a running dev server, use `node scripts/ui-screens.mjs` (UI screens) and `npm run render-test` (every template); both need Google Chrome. Add selected images under `docs/screenshots/` and link them here.
+
+## 17. Known Limitations and Future Work
+
+**Known limitations**
+- Some business rules (status changes, draft and posted limits) run in the browser. Database triggers act as a safety net, but clients can update any column of their own `posts` rows.
+- A manual Instagram publish is saved to the database by the client after the function returns. If the connection drops at that moment, the post may stay a draft.
+- Instagram tokens are protected by grants but are stored unencrypted.
+- No rate limiting on Edge Functions (relevant for the Groq quota).
+- Files in `ig-temp` can be left behind if publishing fails; there is no cleanup job. `instagram-refresh` is not scheduled, so tokens refresh only when they are used.
+- No URL routing; screens are component state.
+- The main JavaScript chunk is about 540 KB.
+- Edge Functions and RLS have no tests (section 13).
+- Migrations are applied by hand, and there is one environment (no staging).
+
+**Future work**
+- Move publish-state updates and status changes fully to the server; restrict writable columns.
+- Add tests for Edge Functions (Deno) and RLS (pgTAP), plus E2E tests against a local Supabase.
+- Automate migrations and deployments in CI; add a staging project.
+- Cleanup job for `ig-temp`, scheduled token refresh, token encryption, rate limiting.
+- Carousel posts and URL routing.
+
+## 18. Further Documentation
+
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) – architecture and storage layers
+- [`docs/INSTAGRAM_SETUP.md`](docs/INSTAGRAM_SETUP.md) – Meta app and Instagram API configuration
+- [`supabase/migrations/README.md`](supabase/migrations/README.md) – migration rules and history
