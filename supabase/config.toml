@@ -1,0 +1,6 @@
+# Supabase CLI configuration for local development and CI (supabase start / supabase test db).
+# Every setting not listed here uses the CLI default. Production settings live in the Supabase dashboard.
+project_id = "nmobile"
+
+[db]
+major_version = 15

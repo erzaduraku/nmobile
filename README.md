@@ -251,6 +251,7 @@ Migrations are plain SQL files in `supabase/migrations/`, numbered `001`–`019`
 | 016, 018 | AI image analysis cache and links to posts or media |
 | 017 | CHECK constraint: every file path must sit in the owner's folder |
 | 019 | `recommendation_snapshots` (insert and read own rows only) |
+| 020 | Business rules for `posts`, enforced for browser roles: server-only Instagram and scheduler columns, allowed status changes, locked `publishing`/`posted` rows, one shared limit rule (`posts_over_limit`) |
 
 Rules (from `supabase/migrations/README.md`):
 - Never edit a migration that has already been applied. Every change is a new numbered file.
@@ -296,6 +297,7 @@ Direct database access from the client (through `supabase-js`, protected by RLS)
 ## 12. Authentication and Authorization
 
 - **Authentication.** Supabase Auth with email and password: sign up with email confirmation, sign in, password reset (`src/features/auth/`). The session is managed by `supabase-js`. `App.jsx` shows the login screen until a session exists, and loads the editor lazily after login.
+- **Business rules in the database.** A trigger on `posts` (migration 020) rejects browser writes to Instagram and scheduler columns and any status change outside draft ↔ exported → scheduled ↔ draft. Rows that are `publishing` or `posted` are locked. Only Edge Functions (service role) can publish, and limits come from one SQL function (`posts_over_limit`).
 - **Row Level Security.** RLS is enabled on every table. Users can select, insert, update and delete only rows where `user_id = auth.uid()`. Tables written only by the server (`post_image_analyses`, `post_image_analysis_links`, `instagram_media_stats`) give clients read access or none.
 - **Secret isolation.** `instagram_accounts.access_token` is excluded from the column grants for the `authenticated` role, so the browser cannot read it. Only Edge Functions read it, using the service role.
 - **Storage.** Files must be in a folder named after the user's id. Migration 017 also enforces this on the paths stored in `posts`.
@@ -310,6 +312,7 @@ Direct database access from the client (through `supabase-js`, protected by RLS)
 | Unit and component | Vitest (+ jsdom, fake-indexeddb) | `src/**/*.test.js(x)` | `node scripts/vitest.mjs run` (used by `npm test`) |
 | Algorithm and guards | `node --test` | `src/features/insights/insights.test.js`, `src/features/posts/guards.test.js` | `node --test <files>` |
 | End-to-end | Playwright (Chromium) | `e2e/*.spec.js` | `npm run test:e2e` |
+| Database (pgTAP) | Supabase CLI + Docker | `supabase/tests/database/*.test.sql` | `supabase start` then `supabase test db` |
 
 Before the first E2E run, install the browser with `npx playwright install chromium`.
 
@@ -363,7 +366,7 @@ The PWA installs only over HTTPS.
 | `supabase-security.yml` | PRs that change `supabase/**`, manual | Local Supabase → `db lint` → security advisors → `supabase test db` |
 | `dependabot.yml` | Weekly | npm and GitHub Actions updates |
 
-There is no automated deployment. Vercel builds from the repository if connected, and Edge Functions and migrations are deployed by hand. `supabase-security.yml` needs a `supabase/config.toml` and database tests in `supabase/tests/`, and neither is in the repository yet.
+There is no automated deployment. Vercel builds from the repository if connected, and Edge Functions and migrations are deployed by hand. `supabase-security.yml` uses `supabase/config.toml` and the pgTAP tests in `supabase/tests/database/`.
 
 ## 16. Screenshots
 
@@ -372,7 +375,6 @@ The repository does not contain screenshots. To generate them from a running dev
 ## 17. Known Limitations and Future Work
 
 **Known limitations**
-- Some business rules (status changes, draft and posted limits) run in the browser. Database triggers act as a safety net, but clients can update any column of their own `posts` rows.
 - Instagram tokens are protected by grants but are stored unencrypted.
 - No rate limiting on Edge Functions (relevant for the Groq quota).
 - Files in `ig-temp` can be left behind if publishing fails; there is no cleanup job. `instagram-refresh` is not scheduled, so tokens refresh only when they are used.

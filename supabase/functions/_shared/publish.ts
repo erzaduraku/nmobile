@@ -8,7 +8,6 @@ export class PublishError extends Error {
 
 const nowIso = () => new Date().toISOString()
 export const FILE_COLS = ['image_path', 'photo_path', 'photo2_path', 'photo_orig_path']
-export const MAX_POSTED = 20 // same limit as src/features/posts/limits.js and migration 014
 
 type Db = ReturnType<typeof admin>
 export type PostRow = { id: string; user_id: string; image_path: string | null; caption: string | null; type: string | null }
@@ -21,9 +20,11 @@ export function ownsPath(userId: string, path: string | null) {
 }
 
 // Keeps room for one more posted row: removes the oldest posted rows (files first, then rows).
+// Which rows is decided by the database (posts_over_limit, migration 020), like in the app and the triggers.
 export async function prunePosted(db: Db, uid: string, keepId: string) {
-  const { data } = await db.from('posts').select(['id', ...FILE_COLS].join(',')).eq('user_id', uid).eq('status', 'posted').neq('id', keepId).order('updated_at', { ascending: false })
-  const old = (data || []).slice(MAX_POSTED - 1) as unknown as Record<string, string | null>[]
+  const { data, error } = await db.rpc('posts_over_limit', { p_status: 'posted', p_keep: keepId, p_user: uid })
+  if (error) throw error
+  const old = (data || []) as Record<string, string | null>[]
   if (!old.length) return
   const files = old.flatMap((r) => FILE_COLS.map((c) => r[c]).filter(Boolean)) as string[]
   if (files.length) await db.storage.from('posts').remove(files)
