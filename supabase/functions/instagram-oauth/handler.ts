@@ -91,7 +91,7 @@ export const handler = async (req: Request): Promise<Response> => {
       missingInsights: scopes != null && !scopes.includes('instagram_business_manage_insights'),
     })
   } catch (e) {
-    console.error('instagram-oauth', String(e))
-    return json({ error: String(e) }, 500)
+    console.error('instagram-oauth', e)
+    return json({ error: 'Internal server error' }, 500)
   }
 }

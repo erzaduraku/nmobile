@@ -78,6 +78,7 @@ export const handler = async (req: Request): Promise<Response> => {
     }
     return json({ links, profile })
   } catch (e) {
-    return json({ error: String(e) }, 500)
+    console.error('instagram-permalink', e)
+    return json({ error: 'Internal server error' }, 500)
   }
 }

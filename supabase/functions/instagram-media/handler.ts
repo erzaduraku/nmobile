@@ -123,6 +123,7 @@ export const handler = async (req: Request): Promise<Response> => {
       deleted,
     })
   } catch (e) {
-    return json({ error: String(e) }, 500)
+    console.error('instagram-media', e)
+    return json({ error: 'Internal server error' }, 500)
   }
 }

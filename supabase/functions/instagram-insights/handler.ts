@@ -135,6 +135,7 @@ export const handler = async (req: Request): Promise<Response> => {
         .is('ig_deleted_at', null)
     return json({ stats, needsReconnect, errors, deleted })
   } catch (e) {
-    return json({ error: String(e) }, 500)
+    console.error('instagram-insights', e)
+    return json({ error: 'Internal server error' }, 500)
   }
 }
