@@ -27,7 +27,7 @@
     "@imgly/background-removal": "^1.7.0",
     "@supabase/supabase-js": "^2.119.2",
     "lucide-react": "^1.82.0",
-    "onnxruntime-web": "1.31.1",
+    "onnxruntime-web": "1.21.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
@@ -54,6 +54,9 @@
   },
   "overrides": {
     "glob": "^14.0.2",
-    "minimatch": "^11.0.1"
+    "minimatch": "^11.0.1",
+    "@imgly/background-removal": {
+      "zod": "4.6.7"
+    }
   }
 }
