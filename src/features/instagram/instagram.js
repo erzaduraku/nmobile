@@ -1,5 +1,5 @@
 import { supabase } from '../../lib/supabase.js'
-import { oauthStateOk } from './oauthState.js'
+import { encodeOAuthState, oauthStateOk } from './oauthState.js'
 export const IG_APP_ID = import.meta.env.VITE_INSTAGRAM_APP_ID
 export const IG_REDIRECT =
   import.meta.env.VITE_INSTAGRAM_REDIRECT_URI ||
@@ -63,7 +63,8 @@ export async function startInstagramLogin() {
     return
   }
   // The state is issued and later verified by the server (one-time, 10 minutes, bound to this user).
-  // localStorage (not sessionStorage): it survives when Instagram returns in a new tab or from the PWA
+  // localStorage (not sessionStorage): it survives when Instagram returns in a new tab or from the PWA.
+  // Only a SHA-256 digest is stored; the raw nonce is what Instagram echoes back in the URL.
   let state
   try {
     state = (await invokeFn('instagram-oauth', { action: 'start' }))?.state
@@ -75,7 +76,7 @@ export async function startInstagramLogin() {
     alert('Diçka shkoi keq. Provo sërish.')
     return
   }
-  localStorage.setItem('nm_ig_state', state)
+  localStorage.setItem('nm_ig_state', await encodeOAuthState(state))
   const q = new URLSearchParams({
     client_id: IG_APP_ID,
     redirect_uri: IG_REDIRECT,
@@ -101,14 +102,17 @@ export async function finishInstagramLogin() {
     throw new Error(friendlyError({ error: `${err} ${reason} ${desc}` }, 400))
   }
   const saved = localStorage.getItem('nm_ig_state') || sessionStorage.getItem('nm_ig_state')
+  const presented = (state || '').replace(/#_$/, '')
   // Instagram can append '#_' to the redirect. A missing saved state is a mismatch:
   // exchanging the code anyway would attach someone else's Instagram account.
-  if (!oauthStateOk(saved, state))
-    throw new Error('Lidhja e Instagramit u anulua (state i pavlefshëm). Provo sërish.')
+  // Older sessions stored the raw nonce; current ones store encodeOAuthState(nonce).
+  const matches =
+    oauthStateOk(saved, presented) || oauthStateOk(saved, await encodeOAuthState(presented))
+  if (!matches) throw new Error('Lidhja e Instagramit u anulua (state i pavlefshëm). Provo sërish.')
   localStorage.removeItem('nm_ig_state')
   sessionStorage.removeItem('nm_ig_state') // a code can be exchanged only once (also protects against a double call)
   // the server checks the state again (it must be one it issued to this user and not yet used)
-  return invokeFn('instagram-oauth', { code, state: saved })
+  return invokeFn('instagram-oauth', { code, state: presented })
 }
 export async function getInstagramAccount() {
   const { data } = await supabase
