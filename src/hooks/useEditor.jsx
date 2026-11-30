@@ -365,9 +365,9 @@ export default function useEditor(user) {
     setPostsBusy(false)
   }
   // refreshPosts is recreated every render. Reload the list only when the signed-in user changes.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     refreshPosts()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user])
   // Linku i Instagramit për postimet e vjetra pa ig_permalink (kërkohet një herë për seancë)
   const linkTried = useRef(new Set())
@@ -499,9 +499,9 @@ export default function useEditor(user) {
     await refreshStats(true, media ? mergeIgFeed(posts, media, igStats) : postsView)
   }
   // loadIgFeed is recreated every render. loaded/busy already allow one fetch per account.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (user && ig && !postsBusy && !igFeed.loaded && !igFeed.busy) loadIgFeed()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, ig, postsBusy, igFeed.loaded, igFeed.busy])
   useEffect(() => {
     if (statsAuto.current || !user || !ig || postsBusy || !igFeed.loaded) return

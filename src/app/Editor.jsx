@@ -64,9 +64,9 @@ export default function Editor({ user }) {
     },
   }
   // refreshPosts is recreated every render. Reloading only when the screen changes avoids a fetch loop.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (screen !== 'editor') refreshPosts()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen])
 
   const i = STEPS.findIndex((s) => s.id === tab),
