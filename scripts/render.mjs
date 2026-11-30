@@ -4,8 +4,8 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-const out = process.env.OUT || path.join(os.tmpdir(), 'n-mobile-renders')
-fs.mkdirSync(out, { recursive: true })
+const out = process.env.OUT || fs.mkdtempSync(path.join(os.tmpdir(), 'n-mobile-renders-'))
+if (process.env.OUT) fs.mkdirSync(out, { recursive: true })
 const viteBin = path.join(process.cwd(), 'node_modules', 'vite', 'bin', 'vite.js')
 const srv = spawn(process.execPath, [viteBin, 'preview', '--port', '4319', '--strictPort'], {
   stdio: 'ignore',
