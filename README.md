@@ -132,7 +132,7 @@ N Mobile uses a **Backend-as-a-Service** architecture. There is no custom applic
 
 - **Create a post.** Photo → `useEditor` → `PostCanvas` → `renderTo(canvas, template, type, theme, data)` → blob. The same function draws the preview and the exported file.
 - **Save a draft.** `savePost()` uploads files to `posts/<user_id>/…`, then upserts the `posts` row. The client generates the row id, so retries never create duplicates.
-- **Publish now.** The browser sends a JPEG to `instagram-publish`. The function uploads it to the temporary public bucket `ig-temp`, creates a media container, waits until the container is `FINISHED`, publishes it, and deletes the temporary file.
+- **Publish now.** The browser saves the row with the final JPEG, then calls `instagram-publish` with the row id. The function locks the row by changing it from `draft`/`exported` to `publishing`, copies the image to the temporary public bucket `ig-temp`, creates a media container, waits until the container is `FINISHED`, and publishes it. It saves `ig_media_id` as soon as Instagram returns it, then the permalink, and deletes the temporary file. If publishing fails before Instagram accepts the post, the row returns to its previous status. The manual and scheduled paths share this code (`_shared/publish.ts`).
 - **Scheduled publish.** pg_cron → `instagram-scheduler` (checks the Vault secret). The scheduler locks the row by changing it from `scheduled` to `publishing`, publishes it, and stores `ig_media_id`.
 - **Insights.** `instagram-insights` and `instagram-media` cache statistics. `analyze-post-image` caches AI features keyed by image hash. The client-side modules in `src/features/insights/` compute patterns and recommendations, which are saved in `recommendation_snapshots`.
 
@@ -283,7 +283,7 @@ All functions are `POST` endpoints at `https://<project>.supabase.co/functions/v
 | Function | Auth | Request body | Response |
 |---|---|---|---|
 | `instagram-oauth` | User JWT | `{ code }` | `{ username, scopes, missingInsights }`. Exchanges the code for a long-lived token and stores it server-side |
-| `instagram-publish` | User JWT | `{ image: <JPEG data URL>, caption, type: 'post' \| 'story' }` | `{ id, permalink }` |
+| `instagram-publish` | User JWT | `{ post_id }` (a saved row of the caller, status `draft` or `exported`) | `{ id, permalink, already? }`. Locks the row (`publishing`), publishes its `image_path` from Storage, and saves `posted`, `ig_media_id` and `ig_permalink` on the server. Returns 409 `busy` while the row is being published or is scheduled |
 | `instagram-media` | User JWT | `{ limit?: ≤100, known?: string[] }` | `{ account, media[], deleted[] }`. Feed and active stories, with cached statistics |
 | `instagram-insights` | User JWT | `{ items: [{ id, media_id }] }` (max 60) | `{ stats, needsReconnect, errors, deleted }` |
 | `instagram-permalink` | User JWT | `{ items: [{ id, media_id?, caption?, at? }] }` (max 30) | `{ links, profile }` |
@@ -373,7 +373,6 @@ The repository does not contain screenshots. To generate them from a running dev
 
 **Known limitations**
 - Some business rules (status changes, draft and posted limits) run in the browser. Database triggers act as a safety net, but clients can update any column of their own `posts` rows.
-- A manual Instagram publish is saved to the database by the client after the function returns. If the connection drops at that moment, the post may stay a draft.
 - Instagram tokens are protected by grants but are stored unencrypted.
 - No rate limiting on Edge Functions (relevant for the Groq quota).
 - Files in `ig-temp` can be left behind if publishing fails; there is no cleanup job. `instagram-refresh` is not scheduled, so tokens refresh only when they are used.

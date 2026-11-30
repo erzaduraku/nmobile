@@ -119,23 +119,28 @@ export default function useEditor(user) {
     if (!captionOk()) return
     setIgBusy(true); setIgLink('')
     try {
-      const c = await fullCanvas()
-      const jpg = c.toDataURL('image/jpeg', 0.92)
-      const r = await publishToInstagram(jpg, caption, type)
-      if (!r?.id) throw new Error('Instagrami nuk ktheu ID të postimit')
-      const igx = { ig_media_id: String(r.id), ig_permalink: r.permalink || null }
+      const jpg = await toBlob(await fullCanvas(), 'image/jpeg', 0.92)
       // posting again = a new post row (the previous one stays as it is)
       if (again) { idRef.current = null; pathsRef.current = {}; photoRef.current.dirty = Boolean(photoRef.current.blob); photo2Saved.current = '' }
-      if (!idRef.current) idRef.current = newId()
-      const rowId = idRef.current, now = new Date().toISOString()
+      // 1) save the row with the final JPEG on the server; 2) the server publishes it and stores the result.
+      // The browser never marks a row as posted, so a closed tab or lost connection cannot lose the result.
+      clearTimeout(draftT.current); dirty.current = false
+      if (!await persist('draft', jpg, null, { serverOnly: true })) throw new Error('serveri nuk u arrit')
+      const rowId = idRef.current
+      if (!rowId) throw new Error('postimi nuk u ruajt')
+      const r = await publishToInstagram(rowId)
+      if (!r?.id) throw new Error('Instagrami nuk ktheu ID të postimit')
+      const igx = { ig_media_id: String(r.id), ig_permalink: r.permalink || null }
+      // the row is final now: later edits start a new draft (same as after a scheduled publish)
+      idRef.current = null; pathsRef.current = {}; photoRef.current.dirty = Boolean(photoRef.current.blob); photo2Saved.current = ''; setDraftId(null)
+      const now = new Date().toISOString()
       setPublished({ id: rowId, ...igx, permalink: igx.ig_permalink }); setIgLink(igx.ig_permalink || ''); say('U postua në Instagram')
-      // show it under "Të postuarat" right away; the saved row replaces it after refreshPosts()
+      // show it under "Të postuarat" right away; the server row replaces it after refreshPosts()
       let url = ''; try { url = thumb().toDataURL('image/jpeg', 0.75) } catch {}
       setPosts((list) => [{ ...(list.find((p) => p.id === rowId) || {}), ...metaNow('posted'), ...igx, id: rowId, url: url || list.find((p) => p.id === rowId)?.url, created_at: list.find((p) => p.id === rowId)?.created_at || now, updated_at: now }, ...list.filter((p) => p.id !== rowId)])
       setIgFeed((f) => ({ ...f, loaded: false })) // reload the Instagram feed (merged by ig_media_id, no duplicate)
-      const b = await new Promise((res) => c.toBlob(res, 'image/png'))
-      await remember(b || undefined, igx)
-    } catch (e) { say('Postimi dështoi: ' + e.message) }
+      refreshPosts()
+    } catch (e) { say('Postimi dështoi: ' + e.message); refreshPosts() }
     setIgBusy(false)
   }
   // Planned post: the final JPEG is uploaded now; instagram-scheduler publishes it at `at` (ISO time)
@@ -293,7 +298,8 @@ export default function useEditor(user) {
     if (list.some((p) => p.id === id)) writeLocal(list.filter((p) => p.id !== id))
     idbDel(photoKey(id), photoKey(id, 'photo2'), photoKey(id, 'orig'))
   }
-  async function persistNow(status, blob, igExtra) {
+  // opts.serverOnly: fail instead of falling back to the device (the server needs the row, e.g. to publish it)
+  async function persistNow(status, blob, igExtra, opts) {
     if (!idRef.current) idRef.current = newId()
     const id = idRef.current
     const f = formRef.current
@@ -312,7 +318,7 @@ export default function useEditor(user) {
         console.error('Saving the post to Supabase failed, keeping it on this device', e)
       }
     }
-    if (!serverOk && status === 'scheduled') throw new Error('serveri nuk u arrit') // planned posts live only on the server
+    if (!serverOk && (status === 'scheduled' || opts?.serverOnly)) throw new Error('serveri nuk u arrit') // planned / published posts live only on the server
     let localOk = false
     if (!serverOk) {
       const prev = localPosts().find((r) => r.id === id)
