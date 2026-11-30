@@ -76,14 +76,13 @@ select lives_ok($$ delete from public.posts where id = '10000000-0000-4000-8000-
 insert into public.posts (id, user_id, template, type, status, created_at)
 select ('20000000-0000-4000-8000-00000000000' || i)::uuid, auth.uid(), 'hero', 'post', 'draft', now() - (i || ' hours')::interval
 from generate_series(1, 6) i;
--- rows are inserted newest first; when the 6th (oldest timestamp) arrives the trigger keeps it,
--- because the row being saved is never pruned, and removes the oldest of the others (…05)
+-- six drafts in one statement: the safety-net trigger keeps the 5 newest (…01–…05) and removes …06
 select is((select count(*)::int from public.posts where status = 'draft'), 5,
-  'the draft trigger keeps at most 5 drafts');
-select ok(not exists (select 1 from public.posts where id = '20000000-0000-4000-8000-000000000005'),
-  'the draft trigger removed the oldest earlier draft, not the row being saved');
+  'the draft trigger keeps the 5 newest drafts');
+select ok(not exists (select 1 from public.posts where id = '20000000-0000-4000-8000-000000000006'),
+  'the draft trigger removed the oldest draft');
 select results_eq($$ select id from public.posts_over_limit('draft', gen_random_uuid()) $$,
-  $$ values ('20000000-0000-4000-8000-000000000006'::uuid) $$,
+  $$ values ('20000000-0000-4000-8000-000000000005'::uuid) $$,
   'posts_over_limit returns the oldest draft to make room for a new one');
 
 -- ---------- user B ----------

@@ -31,12 +31,15 @@ as $$
   select case p_status when 'draft' then 5 when 'posted' then 20 end
 $$;
 
--- Rows of one status beyond the limit, oldest first out, leaving room for one more row (p_keep, the
--- row being saved, is never returned). Drafts are ordered by created_at, posted rows by updated_at
--- (= when they were posted). SECURITY INVOKER: from the browser RLS limits it to the caller's own rows;
+-- Rows of one status beyond the limit, oldest first out. p_keep (the row about to be saved) is never
+-- returned, and p_room rows are left free for it: the app and the scheduler call this before saving
+-- (p_room = 1); the safety-net triggers call it after the rows exist (p_room = 0).
+-- Drafts are ordered by created_at, posted rows by updated_at (= when they were posted).
+-- SECURITY INVOKER: from the browser RLS limits it to the caller's own rows;
 -- p_user is only needed by server code (service role) and by the triggers.
 -- Returns the file paths too, so the caller can remove the Storage files before the rows.
-create or replace function public.posts_over_limit(p_status text, p_keep uuid default null, p_user uuid default null)
+drop function if exists public.posts_over_limit(text, uuid, uuid);
+create or replace function public.posts_over_limit(p_status text, p_keep uuid default null, p_user uuid default null, p_room integer default 1)
 returns table (id uuid, image_path text, photo_path text, photo2_path text, photo_orig_path text)
 language sql
 stable
@@ -50,11 +53,11 @@ as $$
     and p.status = p_status
     and (p_keep is null or p.id <> p_keep)
   order by case when p_status = 'draft' then p.created_at else p.updated_at end desc, p.id desc
-  offset greatest(coalesce(public.post_limit(p_status), 0) - 1, 0)
+  offset greatest(coalesce(public.post_limit(p_status), 0) - greatest(coalesce(p_room, 1), 0), 0)
 $$;
 
-revoke all on function public.posts_over_limit(text, uuid, uuid) from public, anon;
-grant execute on function public.posts_over_limit(text, uuid, uuid) to authenticated, service_role;
+revoke all on function public.posts_over_limit(text, uuid, uuid, integer) from public, anon;
+grant execute on function public.posts_over_limit(text, uuid, uuid, integer) to authenticated, service_role;
 grant execute on function public.post_limit(text) to authenticated, service_role;
 
 -- Safety-net triggers from 013/014 now use the same rule. They cannot delete Storage files,
@@ -66,7 +69,7 @@ security definer
 set search_path = public
 as $$
 begin
-  delete from public.posts where id in (select o.id from public.posts_over_limit('draft', new.id, new.user_id) o);
+  delete from public.posts where id in (select o.id from public.posts_over_limit('draft', null, new.user_id, 0) o);
   return null;
 end;
 $$;
@@ -78,7 +81,7 @@ security definer
 set search_path = public
 as $$
 begin
-  delete from public.posts where id in (select o.id from public.posts_over_limit('posted', new.id, new.user_id) o);
+  delete from public.posts where id in (select o.id from public.posts_over_limit('posted', null, new.user_id, 0) o);
   return null;
 end;
 $$;

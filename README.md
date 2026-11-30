@@ -146,11 +146,14 @@ nmobile/
 │   ├── workflows/            ci.yml, codeql.yml, security.yml, supabase-security.yml
 │   └── dependabot.yml
 ├── docs/
-│   ├── ARCHITECTURE.md       Architecture notes
+│   ├── ARCHITECTURE.md       Architecture, use cases and sequence diagrams
+│   ├── DATABASE.md           ER diagram, tables, rules and migrations
+│   ├── API.md                Edge Function reference
 │   └── INSTAGRAM_SETUP.md    Meta / Instagram app setup
-├── e2e/                      Playwright end-to-end tests
+├── e2e/                      Playwright tests (device-only mode)
+│   └── backend/              Full-stack Playwright test against local Supabase
 ├── public/                   PWA icons and favicon
-├── scripts/                  Icon generation, template render tests, UI screenshots
+├── scripts/                  Vitest launcher, icon generation, template renders, UI screenshots
 ├── src/
 │   ├── main.jsx              Entry point (fonts, mounts <App>)
 │   ├── index.css             Tailwind layers and shared classes
@@ -168,11 +171,14 @@ nmobile/
 │   │   └── settings/         Shop settings page and API
 │   └── lib/                  Supabase client, storage helpers, IndexedDB, canvas utilities
 ├── supabase/
+│   ├── config.jsonc          Supabase CLI 3 configuration for the local stack
 │   ├── schema.sql            Initial schema (same as migration 001)
-│   ├── migrations/           001–019 numbered SQL migrations + README
-│   └── functions/            Edge Functions and _shared helpers
+│   ├── migrations/           001–020 numbered SQL migrations + README
+│   ├── tests/database/       pgTAP tests: RLS and posts business rules
+│   └── functions/            Edge Functions (index.ts entry, handler.ts logic), _shared helpers
+│       └── tests/            Deno integration tests for the Edge Functions
 ├── .env.example              Template for local environment variables
-├── vite.config.js, vitest.config.js, playwright.config.js, eslint.config.js,
+├── vite.config.js, vitest.config.js, playwright.config.js, playwright.supabase.config.js, eslint.config.js,
 └── tailwind.config.js, postcss.config.js
 ```
 
@@ -183,7 +189,9 @@ nmobile/
 | Node.js | 22 is the version used in CI (`.github/workflows/ci.yml`); 18+ is the minimum for Vite 6 |
 | npm | Bundled with Node.js |
 | Supabase project | Free tier is enough. Optional: the app runs in device-only mode without it |
-| Supabase CLI | Only for deploying Edge Functions and setting secrets |
+| Supabase CLI 3.4.0 (`npx supabase@3.4.0`) | Local stack, backend tests and deployment of Edge Functions |
+| Docker Desktop | Only for the local Supabase stack and the backend tests |
+| Deno 2 | Only for the Edge Function tests (or run them in the `denoland/deno` Docker image) |
 | Meta developer app (Instagram API with Instagram Login) | Only for direct Instagram publishing and insights |
 | Groq API key | Only for AI image analysis |
 | Google Chrome | Only for the helper scripts in `scripts/` |
@@ -206,6 +214,14 @@ If `.env.local` is missing or empty, the app still starts. It shows "Hyrja nuk �
 3. In **Project Settings → API**, copy the *Project URL* and the *anon public* key into `.env.local`.
 4. In **Authentication → URL Configuration**, set the *Site URL* to the app's address (for example `http://localhost:5173` or your Vercel URL). Confirmation and password-reset emails link back to this address.
 5. Restart `npm run dev`.
+
+### Local backend (optional, no cloud account needed)
+With Docker running, the whole backend can run on your machine:
+```bash
+npx supabase@3.4.0 start          # Postgres, Auth, Storage, REST, Edge runtime; applies every migration
+npx supabase@3.4.0 status         # shows the API URL (http://127.0.0.1:54321) and the anon key
+```
+Put the local API URL and anon key in `.env.local`, then run `npm run dev`. Sign-ups do not need email confirmation locally. Studio (database UI) is at <http://127.0.0.1:54323>. Stop the stack with `npx supabase@3.4.0 stop`.
 
 ### Instagram and AI setup (optional)
 Follow [`docs/INSTAGRAM_SETUP.md`](docs/INSTAGRAM_SETUP.md) to create the Meta app, set the function secrets and deploy the Edge Functions (see also section 14).
@@ -307,22 +323,42 @@ Direct database access from the client (through `supabase-js`, protected by RLS)
 
 ## 13. Testing
 
-| Type | Tool | Location | Run |
-|---|---|---|---|
-| Unit and component | Vitest (+ jsdom, fake-indexeddb) | `src/**/*.test.js(x)` | `node scripts/vitest.mjs run` (used by `npm test`) |
-| Algorithm and guards | `node --test` | `src/features/insights/insights.test.js`, `src/features/posts/guards.test.js` | `node --test <files>` |
-| End-to-end | Playwright (Chromium) | `e2e/*.spec.js` | `npm run test:e2e` |
-| Database (pgTAP) | Supabase CLI + Docker | `supabase/tests/database/*.test.sql` | `supabase start` then `supabase test db` |
+The project has five test layers. The first three need nothing but Node.js. The last two run against a **local Supabase** (Docker), so Auth, RLS, Storage and the database are real.
 
-Before the first E2E run, install the browser with `npx playwright install chromium`.
+| Layer | Tool | Location | Tests | Run |
+|---|---|---|---|---|
+| Unit and component | Vitest (+ jsdom, fake-indexeddb) | `src/**/*.test.js(x)` | 70 | `npm test` |
+| Algorithms and guards | `node --test` | `src/features/insights/insights.test.js`, `src/features/posts/guards.test.js` | 23 | `npm test` |
+| Frontend E2E (device-only mode) | Playwright | `e2e/*.spec.js` | 6 | `npm run test:e2e` |
+| Database: RLS and business rules | pgTAP | `supabase/tests/database/*.test.sql` | 53 | `npm run test:db` |
+| Edge Functions (integration) | Deno test | `supabase/functions/tests/*.test.ts` | 28 | `npm run test:functions` |
+| Full-stack E2E | Playwright + local Supabase | `e2e/backend/*.spec.js` | 1 | `npm run test:e2e:supabase` |
 
-What is covered: caption generation, option lists, insights metrics and patterns, promotion scoring, scheduling time-zone logic, draft and posted limits, device draft storage, the IndexedDB photo store, background removal, OAuth state and storage-path guards, and the main editor flows (load, photo, template, draft restore, export).
+### Running the backend tests
 
-**Current status and scope:**
-- E2E tests run with the Supabase variables cleared on purpose (`playwright.config.js`), so they test device-only mode and never use real credentials.
-- Edge Functions and RLS policies have no automated tests yet.
-- `npm test` runs 70 Vitest tests in 13 files and 23 `node --test` tests. Line coverage is about 18%, because the canvas templates and React screens are covered by E2E tests rather than unit tests.
-- Vitest is started through `scripts/vitest.mjs`. On Windows, a working directory with a lowercase drive letter (`c:\...`, as the VS Code terminal opens it) makes Vitest 4 load its runner twice, and every suite fails with `Cannot read properties of undefined (reading 'config')`. The launcher changes the drive letter to uppercase. On Linux and macOS it does nothing.
+```bash
+npx supabase@3.4.0 start            # Docker must be running; applies every migration
+npx supabase@3.4.0 test db          # pgTAP: RLS isolation between users, posts business rules
+npx supabase@3.4.0 status -o env    # API_URL, ANON_KEY, SERVICE_ROLE_KEY for the next commands
+export SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_ANON_KEY=<ANON_KEY> SUPABASE_SERVICE_ROLE_KEY=<SERVICE_ROLE_KEY>
+npm run test:e2e:supabase           # sign up → sign in → save draft → view → delete
+```
+
+The Edge Function tests also need `SCHEDULER_SECRET` and Deno (or Docker). See [`supabase/functions/tests/README.md`](supabase/functions/tests/README.md).
+
+### What is covered
+
+- **Frontend logic:** caption generation, option lists, insights metrics and patterns, promotion scoring, scheduling time zone, draft and posted limits, device storage, background removal, OAuth state and storage-path guards.
+- **Authorization (pgTAP):** for every table and the `posts` bucket, user B cannot read, change or delete user A's data. Anonymous visitors read nothing. The Instagram token cannot be read from the browser, even by its owner. Server-only tables are closed to browsers.
+- **Business rules (pgTAP):** browsers cannot write Instagram or scheduler fields, cannot make forbidden status changes, and cannot change rows while they are being published. The draft limit is applied by one shared rule.
+- **Edge Functions (Deno):** login and ownership checks, input validation, publishing with the result stored on the server, no duplicate publish (including two parallel calls), rollback on failure, the scheduler's secret check and recovery, the image-analysis cache and model-output validation, the Instagram CDN allow-list, and OAuth token handling.
+- **Full stack (Playwright):** a real account is created and signed in, and a draft is saved, listed and deleted through the UI. The test checks Postgres and Storage after each step.
+
+### Notes
+
+- `npm run test:e2e` clears the Supabase variables on purpose, so it tests device-only mode and never uses real credentials.
+- Line coverage of the unit tests is about 18%. Canvas templates and React screens are covered by the E2E tests.
+- Vitest is started through `scripts/vitest.mjs`. On Windows, a lowercase drive letter in the working directory (`c:\...`, as the VS Code terminal opens it) makes Vitest 4 load its runner twice, and every suite fails with `Cannot read properties of undefined (reading 'config')`. The launcher changes the drive letter to uppercase. On Linux and macOS it does nothing.
 
 ## 14. Deployment
 
@@ -360,13 +396,13 @@ The PWA installs only over HTTPS.
 
 | Workflow | Trigger | Steps |
 |---|---|---|
-| `ci.yml` | Push / PR to `main` | `npm ci` → lint → tests with coverage → build → Playwright E2E |
+| `ci.yml` | Push / PR to `main` | `npm ci` → lint → unit tests with coverage → build → frontend E2E |
+| `supabase-security.yml` | Push to `main`; PRs that touch `supabase/`, `src/`, `e2e/` or dependencies; manual | Local Supabase (every migration from scratch) → `db lint` → security advisors → pgTAP tests → Deno Edge Function tests → full-stack Playwright test |
 | `codeql.yml` | Push / PR to `main`, weekly | CodeQL `security-extended` analysis for JavaScript/TypeScript |
 | `security.yml` | Push / PR to `main`, weekly | Gitleaks secret scan, `npm audit --audit-level=high`, dependency review on PRs |
-| `supabase-security.yml` | PRs that change `supabase/**`, manual | Local Supabase → `db lint` → security advisors → `supabase test db` |
 | `dependabot.yml` | Weekly | npm and GitHub Actions updates |
 
-There is no automated deployment. Vercel builds from the repository if connected, and Edge Functions and migrations are deployed by hand. `supabase-security.yml` uses `supabase/config.toml` and the pgTAP tests in `supabase/tests/database/`.
+The Supabase CLI is pinned to 3.4.0 because `supabase/config.jsonc` uses the CLI 3 format. There is no automated deployment: Vercel builds from the repository if connected, and Edge Functions and migrations are deployed by hand (section 14).
 
 ## 16. Screenshots
 
@@ -380,7 +416,6 @@ The repository does not contain screenshots. To generate them from a running dev
 - Files in `ig-temp` can be left behind if publishing fails; there is no cleanup job. `instagram-refresh` is not scheduled, so tokens refresh only when they are used.
 - No URL routing; screens are component state.
 - The main JavaScript chunk is about 540 KB.
-- Edge Functions and RLS have no tests (section 13).
 - Migrations are applied by hand, and there is one environment (no staging).
 
 **Future work**
@@ -392,6 +427,9 @@ The repository does not contain screenshots. To generate them from a running dev
 
 ## 18. Further Documentation
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) – architecture and storage layers
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) – system architecture, use cases, sequence diagrams, design decisions
+- [`docs/DATABASE.md`](docs/DATABASE.md) – ER diagram, tables, security rules, migrations
+- [`docs/API.md`](docs/API.md) – Edge Function reference (requests, responses, errors)
+- [`supabase/functions/tests/README.md`](supabase/functions/tests/README.md) – running the Edge Function tests
 - [`docs/INSTAGRAM_SETUP.md`](docs/INSTAGRAM_SETUP.md) – Meta app and Instagram API configuration
 - [`supabase/migrations/README.md`](supabase/migrations/README.md) – migration rules and history
