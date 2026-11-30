@@ -37,31 +37,35 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Set up Deno
-        uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
-
       - name: Install dependencies
         run: npm ci
 
-      - name: Install the Supabase CLI
-        run: npm install -g supabase@3.4.0
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.4.0
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.1.4
 
       - name: Start local Supabase
         run: supabase start
 
-      - name: Export local Supabase credentials
+      - name: Export local Supabase settings
         run: |
           set -euo pipefail
-          eval "$(supabase status -o env | grep -E '^[A-Z0-9_]+=')"
-          {
-            echo "SUPABASE_URL=${API_URL}"
-            echo "SUPABASE_ANON_KEY=${ANON_KEY}"
-            echo "SUPABASE_SERVICE_ROLE_KEY=${SERVICE_ROLE_KEY}"
-          } >> "$GITHUB_ENV"
+          supabase status -o env > "$RUNNER_TEMP/supabase.env"
+          set -a; . "$RUNNER_TEMP/supabase.env"; set +a
           secret="$(docker exec supabase_db_nmobile psql -U postgres -tAc "select decrypted_secret from vault.decrypted_secrets where name = 'instagram_scheduler_secret'")"
-          echo "SCHEDULER_SECRET=${secret}" >> "$GITHUB_ENV"
+          echo "::add-mask::$secret"
+          {
+            echo "SUPABASE_URL=$API_URL"
+            echo "SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "SCHEDULER_SECRET=$secret"
+          } >> "$GITHUB_ENV"
 
       - name: Database schema lint
         run: supabase db lint --fail-on error
@@ -72,13 +76,17 @@ jobs:
       - name: Database tests
         run: supabase test db
 
-      - name: Edge Function tests
+      - name: Edge Function integration tests
         run: npm run test:functions
 
-      - name: Install Playwright Chromium
+      - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
-      - name: Full-stack tests
+      - name: Full-stack E2E test against local Supabase
         run: npm run test:e2e:supabase
         env:
           CI: true
+
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup
