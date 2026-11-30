@@ -7,6 +7,7 @@ import {
   connectInstagram,
   getPost,
   instagramOk,
+  json,
   mockExternal,
   newUser,
   post,
@@ -105,7 +106,110 @@ test('a scheduled post without a connected Instagram account is marked failed wi
     const row = await getPost(due.id)
     assertEquals(row.status, 'failed')
     assertEquals(row.schedule_error, 'Instagrami nuk është i lidhur')
-    assertEquals(ig.calls.length, 0)
+    // reconciliation of other tests' rows may issue read-only GETs; nothing may be created or published
+    assertEquals(ig.calls.filter((c) => c.method === 'POST').length, 0)
+  } finally {
+    ig.restore()
+  }
+})
+
+test('a scheduled publish with an unknown outcome becomes unknown, never failed', async () => {
+  await secret()
+  const a = await newUser()
+  await connectInstagram(a.id)
+  const due = await postWithImage(a.id, { status: 'scheduled', scheduled_at: minutesAgo(1) })
+  let attempts = 0
+  const ig = mockExternal((url, method) => {
+    if (url.hostname !== 'graph.instagram.com') return undefined
+    if (method === 'POST' && url.pathname.endsWith('/media')) return json({ id: 'container-s1' })
+    if (method === 'GET' && url.pathname.endsWith('/container-s1'))
+      return json({ status_code: attempts ? 'IN_PROGRESS' : 'FINISHED' })
+    if (method === 'POST' && url.pathname.endsWith('/media_publish')) {
+      attempts++
+      return new Response('upstream error', { status: 502 })
+    }
+    return undefined
+  })
+  try {
+    await call()
+    const row = await getPost(due.id)
+    assertEquals(row.status, 'unknown')
+    assertEquals(row.ig_container_id, 'container-s1')
+    // next run: Instagram still has no clear answer -> stays unknown, no second media_publish
+    await call()
+    assertEquals((await getPost(due.id)).status, 'unknown')
+    assertEquals(attempts, 1)
+  } finally {
+    ig.restore()
+  }
+})
+
+test('reconciliation records a publish Instagram completed and never publishes again', async () => {
+  await secret()
+  const a = await newUser()
+  const igUser = await connectInstagram(a.id)
+  const p = await postWithImage(a.id, { caption: 'Reconcile me' })
+  await service()
+    .from('posts')
+    .update({
+      status: 'unknown',
+      ig_container_id: 'container-r1',
+      publish_started_at: minutesAgo(3),
+      schedule_error: 'unsure',
+    })
+    .eq('id', p.id)
+  const ig = mockExternal((url, method) => {
+    if (url.hostname !== 'graph.instagram.com') return undefined
+    if (method === 'GET' && url.pathname.endsWith('/container-r1'))
+      return json({ status_code: 'PUBLISHED' })
+    if (method === 'GET' && url.pathname.endsWith(`/${igUser}/media`))
+      return json({
+        data: [
+          {
+            id: '18000000000000777',
+            caption: 'Reconcile me',
+            timestamp: minutesAgo(2),
+            permalink: 'https://www.instagram.com/p/r1/',
+          },
+          { id: '18000000000000001', caption: 'Older post', timestamp: minutesAgo(600) },
+        ],
+      })
+    return undefined
+  })
+  try {
+    await call()
+    const row = await getPost(p.id)
+    assertEquals(row.status, 'posted')
+    assertEquals(row.ig_media_id, '18000000000000777')
+    assertEquals(row.ig_permalink, 'https://www.instagram.com/p/r1/')
+    assertEquals(row.schedule_error, null)
+    assertEquals(ig.calls.filter((c) => c.url.pathname.endsWith('/media_publish')).length, 0)
+  } finally {
+    ig.restore()
+  }
+})
+
+test('reconciliation fails a row whose container Instagram never published', async () => {
+  await secret()
+  const a = await newUser()
+  await connectInstagram(a.id)
+  const p = await postWithImage(a.id)
+  await service()
+    .from('posts')
+    .update({ status: 'publishing', ig_container_id: 'container-r2', updated_at: minutesAgo(30) })
+    .eq('id', p.id)
+  const ig = mockExternal((url, method) =>
+    url.hostname === 'graph.instagram.com' &&
+    method === 'GET' &&
+    url.pathname.endsWith('/container-r2')
+      ? json({ status_code: 'FINISHED' })
+      : undefined,
+  )
+  try {
+    await call()
+    const row = await getPost(p.id)
+    assertEquals(row.status, 'failed')
+    assertEquals(ig.calls.filter((c) => c.url.pathname.endsWith('/media_publish')).length, 0)
   } finally {
     ig.restore()
   }

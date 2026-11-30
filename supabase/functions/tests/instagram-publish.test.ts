@@ -148,3 +148,98 @@ test('without a connected Instagram account the row is left unchanged', async ()
   assertEquals(res.status, 400)
   assertEquals((await getPost(p.id)).status, 'draft')
 })
+
+// Instagram stand-in where media_publish never answers (connection lost after the request was sent).
+function publishLost() {
+  let attempts = 0
+  const route = (url: URL, method: string) => {
+    if (url.hostname !== 'graph.instagram.com') return undefined
+    if (method === 'POST' && url.pathname.endsWith('/media')) return json({ id: 'container-9' })
+    if (method === 'GET' && url.pathname.endsWith('/container-9'))
+      return json({ status_code: 'FINISHED' })
+    if (method === 'POST' && url.pathname.endsWith('/media_publish')) {
+      attempts++
+      throw new TypeError('connection reset')
+    }
+    return undefined
+  }
+  return { route, attempts: () => attempts }
+}
+
+test('an unknown publish outcome is never retried and the row is not reopened', async () => {
+  const a = await newUser()
+  await connectInstagram(a.id)
+  const p = await postWithImage(a.id)
+  const insta = publishLost()
+  const ig = mockExternal(insta.route)
+  try {
+    const res = await handler(post({ post_id: p.id }, { token: a.token }))
+    assertEquals(res.status, 502)
+    assertEquals((await res.json()).code, 'unknown')
+    const row = await getPost(p.id)
+    assertEquals(row.status, 'unknown', 'not returned to draft: Instagram may have published it')
+    assertEquals(row.ig_container_id, 'container-9', 'container saved before media_publish')
+    assert(row.publish_started_at)
+    // a retry by the user is refused without calling Instagram
+    const again = await handler(post({ post_id: p.id }, { token: a.token }))
+    assertEquals(again.status, 409)
+    assertEquals(insta.attempts(), 1)
+    // the browser cannot reschedule it either (migration 022)
+    const { error } = await a.client
+      .from('posts')
+      .update({ status: 'scheduled', scheduled_at: new Date(Date.now() + 864e5).toISOString() })
+      .eq('id', p.id)
+    assert(error, 'unknown -> scheduled is rejected')
+    // the temporary public file is still cleaned up
+    const { data: temp } = await service().storage.from('ig-temp').list(a.id)
+    assertEquals(temp?.length ?? 0, 0)
+  } finally {
+    ig.restore()
+  }
+})
+
+test('a clear Instagram rejection of media_publish returns the row for a retry', async () => {
+  const a = await newUser()
+  await connectInstagram(a.id)
+  const p = await postWithImage(a.id)
+  const ig = mockExternal((url, method) => {
+    if (url.hostname !== 'graph.instagram.com') return undefined
+    if (method === 'POST' && url.pathname.endsWith('/media')) return json({ id: 'container-8' })
+    if (method === 'GET' && url.pathname.endsWith('/container-8'))
+      return json({ status_code: 'FINISHED' })
+    if (method === 'POST' && url.pathname.endsWith('/media_publish'))
+      return json({ error: { message: 'Media ID is not available' } }, 400)
+    return undefined
+  })
+  try {
+    assertEquals((await handler(post({ post_id: p.id }, { token: a.token }))).status, 400)
+    const row = await getPost(p.id)
+    assertEquals(row.status, 'draft')
+    assertEquals(row.ig_container_id, null)
+  } finally {
+    ig.restore()
+  }
+})
+
+test('an expired token that cannot be refreshed asks the user to reconnect and changes nothing', async () => {
+  const a = await newUser()
+  await connectInstagram(a.id)
+  await service()
+    .from('instagram_accounts')
+    .update({ token_expires_at: new Date(Date.now() - 864e5).toISOString() })
+    .eq('user_id', a.id)
+  const p = await postWithImage(a.id)
+  const ig = mockExternal((url) =>
+    url.pathname === '/refresh_access_token'
+      ? json({ error: { message: 'Session has expired' } }, 400)
+      : undefined,
+  )
+  try {
+    const res = await handler(post({ post_id: p.id }, { token: a.token }))
+    assertEquals(res.status, 401)
+    assertEquals((await getPost(p.id)).status, 'draft')
+    assert(!ig.calls.some((c) => c.url.pathname.endsWith('/media_publish')))
+  } finally {
+    ig.restore()
+  }
+})

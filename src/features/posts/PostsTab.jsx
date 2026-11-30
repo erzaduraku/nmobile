@@ -86,6 +86,7 @@ const BADGE = {
   scheduled: ['Planifikuar', 'bg-neutral-900 text-white'],
   publishing: ['Duke u postuar', 'bg-neutral-900 text-white'],
   failed: ['Dështoi', 'bg-red-600 text-white'],
+  unknown: ['Po verifikohet', 'bg-amber-500 text-neutral-900'],
 }
 
 // Amber "reconnect Instagram" notice (expired link or missing statistics permission)
@@ -361,7 +362,7 @@ export default function PostsTab({ ed }) {
                   <div className="mt-1 text-xs font-bold text-neutral-800 flex items-center gap-1">
                     <CalendarClock size={13} /> {p.scheduled_at ? fmtWhen(p.scheduled_at) : '–'}
                   </div>
-                  {st(p) === 'failed' && p.schedule_error && (
+                  {(st(p) === 'failed' || st(p) === 'unknown') && p.schedule_error && (
                     <p className="text-[11px] text-red-600 mt-0.5 line-clamp-3">
                       {p.schedule_error}
                     </p>
@@ -370,6 +371,21 @@ export default function PostsTab({ ed }) {
                     <div className="mt-2 text-xs text-neutral-500 flex items-center gap-1">
                       <Loader2 size={13} className="animate-spin" /> Po postohet tani…
                     </div>
+                  ) : st(p) === 'unknown' ? (
+                    // never rescheduled: it may already be on Instagram (a second publish would duplicate it)
+                    <button
+                      className="mt-2 w-full rounded-xl bg-neutral-100 text-xs font-bold py-2 flex items-center justify-center gap-1"
+                      onClick={() => {
+                        if (
+                          confirm(
+                            'Kontrollo profilin në Instagram. Ktheje në draft vetëm nëse postimi NUK është publikuar.',
+                          )
+                        )
+                          unschedule(p)
+                      }}
+                    >
+                      <XCircle size={14} /> Nuk është në Instagram – ktheje në draft
+                    </button>
                   ) : (
                     <div className="grid grid-cols-2 gap-2 mt-2">
                       <button

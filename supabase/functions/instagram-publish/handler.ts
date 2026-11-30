@@ -5,10 +5,18 @@
 //   so two calls (double click, retry, second tab) cannot both publish it;
 // - a row that already has ig_media_id is never published again (the stored result is returned);
 // - status 'posted', ig_media_id and ig_permalink are saved here, not by the browser;
-// - on failure before Instagram accepted the post, the row goes back to its previous status so the
-//   user can retry. A row left in 'publishing' by a crash is marked failed by instagram-scheduler.
+// - on a failure where Instagram certainly did not publish, the row goes back to its previous status
+//   so the user can retry;
+// - when the media_publish outcome is unknown (timeout, network, 5xx, media id not saved) the row
+//   becomes 'unknown' and is never retried automatically; instagram-scheduler reconciles it with
+//   Instagram (migration 022). A row left in 'publishing' by a crash is reconciled the same way.
 import { admin, cors, json, userFrom } from '../_shared/common.ts'
-import { publishPostRow, PublishError } from '../_shared/publish.ts'
+import {
+  publishPostRow,
+  PublishError,
+  UNCERTAIN_MSG,
+  UncertainPublishError,
+} from '../_shared/publish.ts'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const STARTABLE = ['draft', 'exported'] // planned rows belong to the scheduler
@@ -37,7 +45,9 @@ export const handler = async (req: Request): Promise<Response> => {
       const msg =
         cur.status === 'publishing'
           ? 'Ky postim po publikohet tashmë.'
-          : 'Ky postim është i planifikuar. Anuloje planifikimin para se ta postosh tani.'
+          : cur.status === 'unknown'
+            ? UNCERTAIN_MSG
+            : 'Ky postim është i planifikuar. Anuloje planifikimin para se ta postosh tani.'
       return json({ error: msg, code: 'busy' }, 409)
     }
 
@@ -64,9 +74,26 @@ export const handler = async (req: Request): Promise<Response> => {
         .eq('id', locked.id)
         .maybeSingle()
       if (now?.ig_media_id) return json({ id: now.ig_media_id, permalink: now.ig_permalink })
+      if (e instanceof UncertainPublishError) {
+        await db
+          .from('posts')
+          .update({
+            status: 'unknown',
+            schedule_error: e.message,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', locked.id)
+          .eq('status', 'publishing')
+        return json({ error: e.message, code: 'unknown' }, 502)
+      }
       await db
         .from('posts')
-        .update({ status: locked.prev, updated_at: new Date().toISOString() })
+        .update({
+          status: locked.prev,
+          ig_container_id: null,
+          publish_started_at: null,
+          updated_at: new Date().toISOString(),
+        })
         .eq('id', locked.id)
         .eq('status', 'publishing')
         .is('ig_media_id', null)

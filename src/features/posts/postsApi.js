@@ -5,8 +5,10 @@ import { supabase } from '../../lib/supabase.js'
 // Status shown in the app: 'draft' | 'exported' (downloaded/shared only) | 'posted' (published to Instagram).
 // Rows saved before migration 008 were marked 'posted' on every export, so a 'posted'/empty
 // status without any Instagram id/link is treated as 'exported'.
-// Planned-post statuses (the instagram-scheduler edge function moves them to 'posted' or 'failed')
-export const PLANNED = ['scheduled', 'publishing', 'failed']
+// Planned-post statuses (the instagram-scheduler edge function moves them to 'posted' or 'failed').
+// 'unknown' (migration 022): Instagram may already have published it; the server verifies it and it is
+// never rescheduled. The user can only turn it back into a draft after checking Instagram.
+export const PLANNED = ['scheduled', 'publishing', 'failed', 'unknown']
 export const isPlanned = (p) => PLANNED.includes(p.status)
 export const postStatus = (p) => {
   if (['draft', 'exported', ...PLANNED].includes(p.status)) return p.status
@@ -62,7 +64,7 @@ export async function cancelSchedule(uid, id) {
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)
-    .in('status', ['scheduled', 'failed'])
+    .in('status', ['scheduled', 'failed', 'unknown'])
   if (error) throw error
 }
 // Which rows are over the limit is decided by the database (posts_over_limit, migration 020), the same

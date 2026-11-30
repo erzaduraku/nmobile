@@ -9,7 +9,7 @@
 //          The caller's rows get posts.ig_deleted_at (migration 012); rows and photos are kept.   (stats = cached insights from instagram_media_stats, migration 011)
 // Feed via GET /me/media (paginated), active stories (last 24h) via GET /me/stories when available.
 // Token stays server-side; expected failures answer 200 with a code so the app can show a clear message.
-import { admin, cors, freshToken, json, userFrom } from '../_shared/common.ts'
+import { admin, cors, freshToken, json, TokenError, userFrom } from '../_shared/common.ts'
 
 const G = 'https://graph.instagram.com/v26.0'
 const FIELDS =
@@ -123,6 +123,7 @@ export const handler = async (req: Request): Promise<Response> => {
       deleted,
     })
   } catch (e) {
+    if (e instanceof TokenError) return json({ error: e.message, code: 'reconnect' })
     console.error('instagram-media', e)
     return json({ error: 'Internal server error' }, 500)
   }

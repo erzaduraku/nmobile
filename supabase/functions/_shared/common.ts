@@ -24,7 +24,17 @@ export async function userFrom(req: Request) {
   return data.user ?? null
 }
 
+// fetch with a timeout, so a hanging external API cannot hold a function until it is killed.
+export function fetchT(url: string, init: RequestInit = {}, ms = 15000) {
+  return fetch(url, { ...init, signal: AbortSignal.timeout(ms) })
+}
+
+// The stored Instagram token is expired or revoked: the user must reconnect.
+export class TokenError extends Error {}
+
 // Refreshes a long-lived token if it expires within 10 days. Returns the usable token.
+// A failed refresh keeps the old token while it is still valid; an expired token that cannot be
+// refreshed throws TokenError. The token is never logged.
 export async function freshToken(row: {
   user_id: string
   access_token: string
@@ -32,16 +42,28 @@ export async function freshToken(row: {
 }) {
   const exp = row.token_expires_at ? new Date(row.token_expires_at).getTime() : 0
   if (exp - Date.now() > 10 * 864e5) return row.access_token
-  const r = await fetch(
-    `https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${row.access_token}`,
-  )
-  const j = await r.json()
-  if (!r.ok || !j.access_token) return row.access_token
+  let j: { access_token?: string; expires_in?: number } = {}
+  let ok = false
+  try {
+    const r = await fetchT(
+      `https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(row.access_token)}`,
+    )
+    j = await r.json().catch(() => ({}))
+    ok = r.ok && Boolean(j.access_token)
+    if (!ok) console.error('instagram token refresh failed', r.status)
+  } catch (e) {
+    console.error('instagram token refresh failed', (e as Error)?.name)
+  }
+  if (!ok) {
+    if (exp && exp <= Date.now())
+      throw new TokenError('Lidhja me Instagramin ka skaduar. Lidhe sërish Instagramin.')
+    return row.access_token
+  }
   await admin()
     .from('instagram_accounts')
     .update({
       access_token: j.access_token,
-      token_expires_at: new Date(Date.now() + j.expires_in * 1000).toISOString(),
+      token_expires_at: new Date(Date.now() + Number(j.expires_in || 0) * 1000).toISOString(),
       updated_at: new Date().toISOString(),
     })
     .eq('user_id', row.user_id)

@@ -3,7 +3,7 @@
 // - media_id known: asks Instagram for that media's permalink.
 // - no media_id (older posts): matches the user's recent Instagram media by caption, else by time (±10 min).
 // Found links are saved on the user's own rows in public.posts. The token never leaves the server.
-import { admin, cors, freshToken, GRAPH, json, userFrom } from '../_shared/common.ts'
+import { admin, cors, freshToken, GRAPH, json, TokenError, userFrom } from '../_shared/common.ts'
 
 const norm = (s: unknown) =>
   String(s || '')
@@ -78,6 +78,7 @@ export const handler = async (req: Request): Promise<Response> => {
     }
     return json({ links, profile })
   } catch (e) {
+    if (e instanceof TokenError) return json({ error: e.message, code: 'reconnect' }, 401)
     console.error('instagram-permalink', e)
     return json({ error: 'Internal server error' }, 500)
   }

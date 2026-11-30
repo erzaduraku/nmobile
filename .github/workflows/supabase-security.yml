@@ -53,15 +53,6 @@ jobs:
       - name: Start local Supabase
         run: supabase start
 
-      - name: Database schema lint
-        run: supabase db lint --fail-on error
-
-      - name: Security advisors
-        run: supabase db advisors --type security --fail-on error
-
-      - name: Database tests
-        run: supabase test db
-
       - name: Export local Supabase settings
         run: |
           set -euo pipefail
@@ -75,6 +66,15 @@ jobs:
             echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
             echo "SCHEDULER_SECRET=$secret"
           } >> "$GITHUB_ENV"
+
+      - name: Database schema lint
+        run: supabase db lint --fail-on error
+
+      - name: Security advisors
+        run: supabase db advisors --type security --fail-on error
+
+      - name: Database tests
+        run: supabase test db
 
       - name: Edge Function integration tests
         run: npm run test:functions
