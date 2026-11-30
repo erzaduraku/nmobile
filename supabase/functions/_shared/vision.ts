@@ -103,7 +103,9 @@ export function toBase64(bytes: Uint8Array) {
 }
 
 export async function sha256(bytes: Uint8Array) {
-  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  const input = new ArrayBuffer(bytes.byteLength)
+  new Uint8Array(input).set(bytes)
+  const digest = await crypto.subtle.digest('SHA-256', input)
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
