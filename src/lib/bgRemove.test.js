@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { analyse, canFlood, floodRemove } from './bgRemove.js'
+import { removeBackground } from '@imgly/background-removal'
+import { aiRemove, analyse, canFlood, floodRemove } from './bgRemove.js'
 
 // jsdom cannot decode image bytes. blobToImg only supplies the pixels the real
 // flood fill then reads through a pixel canvas. The removal code itself is not stubbed.
+vi.mock('@imgly/background-removal', () => ({
+  removeBackground: vi.fn(),
+}))
+
 vi.mock('./photoStore.js', async (importOriginal) => {
   const actual = await importOriginal()
   return {
@@ -186,5 +191,22 @@ describe('floodRemove', () => {
     expect(await floodRemove(imageBlob(busy))).toBeNull()
     const check = await canFlood(imageBlob(busy))
     expect(check).toEqual({ alpha: false, smooth: false })
+  })
+})
+
+describe('aiRemove', () => {
+  test('uses a model supported by the installed background-removal package', async () => {
+    const px = pixels(32, 32, (x, y) =>
+      x > 8 && x < 24 && y > 8 && y < 24 ? [20, 20, 20] : [250, 250, 250, 0],
+    )
+    const blob = imageBlob(px)
+    vi.mocked(removeBackground).mockResolvedValue(blob)
+
+    await aiRemove(blob)
+
+    expect(removeBackground).toHaveBeenCalledWith(
+      blob,
+      expect.objectContaining({ model: 'medium' }),
+    )
   })
 })
