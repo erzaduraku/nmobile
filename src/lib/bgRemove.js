@@ -248,47 +248,6 @@ export async function floodRemove(blob, { force = false } = {}) {
   }
 }
 
-// Drops leftover islands the model kept from busy backgrounds: keeps the largest visible region
-// and any region at least 15% of its size (e.g. a second phone).
-function keepMainObject(p, W, H) {
-  const N = W * H,
-    lab = new Int32Array(N),
-    sizes = [0],
-    q = new Int32Array(N)
-  for (let s = 0; s < N; s++) {
-    if (lab[s] || p[s * 4 + 3] < 32) continue
-    const L = sizes.length
-    let qh = 0,
-      qt = 0,
-      n = 0
-    lab[s] = L
-    q[qt++] = s
-    while (qh < qt) {
-      const i = q[qh++],
-        u = i % W
-      n++
-      for (const j of [u > 0 ? i - 1 : -1, u < W - 1 ? i + 1 : -1, i - W, i + W])
-        if (j >= 0 && j < N && !lab[j] && p[j * 4 + 3] >= 32) {
-          lab[j] = L
-          q[qt++] = j
-        }
-    }
-    sizes.push(n)
-  }
-  const max = Math.max(0, ...sizes)
-  for (let i = 0; i < N; i++) {
-    const L = lab[i]
-    if (p[i * 4 + 3] && (!L || sizes[L] < max * 0.15))
-      p[i * 4 + 3] = L ? 0 : p[i * 4 + 3] < 32 && nearKept(i) ? p[i * 4 + 3] : 0
-  }
-  function nearKept(i) {
-    const u = i % W
-    for (const j of [u > 0 ? i - 1 : -1, u < W - 1 ? i + 1 : -1, i - W, i + W])
-      if (j >= 0 && j < N && lab[j] && sizes[lab[j]] >= max * 0.15) return true
-    return false
-  }
-}
-
 /* AI removal (any background). progress(0..1) is optional. */
 export async function aiRemove(blob, progress) {
   const { removeBackground } = await import('@imgly/background-removal')
@@ -296,39 +255,23 @@ export async function aiRemove(blob, progress) {
     model: 'medium',
     output: { format: 'image/png', quality: 1 },
     progress: progress
-      ? (key, cur, tot) => {
-          if (/fetch/.test(key) && tot) progress(cur / tot)
+      ? (_, cur, tot) => {
+          if (tot > 0) progress(Math.min(1, Math.max(0, cur / tot)))
         }
       : undefined,
   })
   const img = await blobToImg(out)
   try {
     const { c, x, W, H, id } = readPixels(img)
-    keepMainObject(id.data, W, H)
-    x.putImageData(id, 0, 0)
     return (await cropToAlpha(c, x, W, H, id.data)) || out
   } finally {
     URL.revokeObjectURL(img.src)
   }
 }
 
-// The explicit AI action skips flood-fill; the main action falls back to AI if flood-fill fails.
-export async function removeProductBackground(blob, { ai = false, progress, onMethod } = {}) {
-  if (ai) {
-    onMethod?.('ai')
-    return aiRemove(blob, progress)
-  }
-
-  let out = null
-  try {
-    out = await floodRemove(blob)
-  } catch (error) {
-    console.warn('Flood-fill failed; falling back to AI', error)
-  }
-  if (out instanceof Blob && out.type === 'image/png' && out.size > 0) return out
-
-  onMethod?.('ai')
-  return aiRemove(blob, progress)
+// Dispatches to one method only; the user explicitly chooses between flood-fill and AI.
+export async function removeProductBackground(blob, { ai = false, progress } = {}) {
+  return ai ? aiRemove(blob, progress) : floodRemove(blob)
 }
 
 // Quick check used when a saved photo is reopened: would the fast path apply?

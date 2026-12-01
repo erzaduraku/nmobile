@@ -33,7 +33,7 @@ import {
 } from '../features/instagram/instagram.js'
 import { LS, loadImg } from '../lib/storage.js'
 import { fmtWhen } from '../features/posts/schedule.js'
-import { floodRemove, removeProductBackground, canFlood } from '../lib/bgRemove.js'
+import { removeProductBackground, canFlood } from '../lib/bgRemove.js'
 import {
   idbPut,
   idbGet,
@@ -1138,24 +1138,21 @@ export default function useEditor(user) {
     e.target.value = ''
     if (bgTaskRef.current) return
     bgTaskRef.current = true
-    setBg({ removed: false, smooth: false, busy: 'flood', progress: 0 })
+    setBg({ removed: false, smooth: false, busy: 'scan', progress: 0 })
     try {
       const b = await prepPhoto(f)
-      let cut = null,
-        a = { smooth: false, alpha: false }
+      let a = { smooth: false, alpha: false }
       try {
         a = await canFlood(b)
-        if (a.smooth) cut = await floodRemove(b)
       } catch (err) {
         console.error(err)
       }
-      await applyPhoto(cut || b, cut ? b : null)
+      await applyPhoto(b, null)
       setPublished(null)
       setIgLink('')
-      setBg({ removed: Boolean(cut) || a.alpha, smooth: a.smooth, busy: '', progress: 0 })
+      setBg({ removed: a.alpha, smooth: a.smooth, busy: '', progress: 0 })
       setTab('foto')
       setPhotoMissing(false)
-      if (cut) say('Sfondi u hoq automatikisht')
     } catch {
       setBg((s) => ({ ...s, busy: '' }))
       say('Fotoja nuk u lexua – provo një tjetër')
@@ -1177,24 +1174,28 @@ export default function useEditor(user) {
         return
       }
       const src = cur.orig || cur.blob
-      let method = ai ? 'ai' : 'flood'
-      setBg((s) => ({ ...s, busy: method, progress: 0 }))
+      setBg((s) => ({ ...s, busy: ai ? 'ai' : 'flood', progress: 0 }))
       const out = await removeProductBackground(src, {
         ai,
         progress: (v) => setBg((s) => ({ ...s, progress: v })),
-        onMethod: (next) => {
-          method = next
-          setBg((s) => ({ ...s, busy: next, progress: 0 }))
-        },
       })
+      if (!out) {
+        setBg((s) => ({ ...s, busy: '' }))
+        say('Flood-fill nuk e hoqi sfondin – provo metodën AI')
+        return
+      }
       await applyPhoto(out, src)
       setBg((s) => ({ ...s, removed: true, busy: '' }))
-      say(method === 'ai' ? 'Sfondi u hoq (AI)' : 'Sfondi u hoq')
+      say(ai ? 'Sfondi u hoq (AI)' : 'Sfondi u hoq')
     } catch (err) {
       console.error(err)
       setBg((s) => ({ ...s, busy: '' }))
       say(
-        on ? 'Heqja e sfondit dështoi – provo përsëri' : 'Rikthimi i fotos dështoi – provo përsëri',
+        !on
+          ? 'Rikthimi i fotos dështoi – provo përsëri'
+          : ai
+            ? 'Heqja me AI dështoi – provo përsëri'
+            : 'Flood-fill dështoi – provo metodën AI',
       )
     } finally {
       bgTaskRef.current = false

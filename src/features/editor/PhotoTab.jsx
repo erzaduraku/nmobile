@@ -42,8 +42,10 @@ export default function PhotoTab({ ed }) {
                 <span className="flex items-center gap-2">
                   <Loader2 className="animate-spin text-brand" />
                   {busy === 'ai'
-                    ? `Duke hequr sfondin (AI)${bg.progress > 0 && bg.progress < 1 ? ` ${Math.round(bg.progress * 100)}%` : '…'}`
-                    : 'Duke hequr sfondin…'}
+                    ? `Duke hequr sfondin (AI)${bg.progress > 0 && bg.progress <= 1 ? ` ${Math.round(bg.progress * 100)}%` : '…'}`
+                    : busy === 'scan'
+                      ? 'Duke kontrolluar sfondin…'
+                      : 'Duke hequr sfondin…'}
                 </span>
               </div>
             )}
