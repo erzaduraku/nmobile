@@ -293,7 +293,7 @@ function keepMainObject(p, W, H) {
 export async function aiRemove(blob, progress) {
   const { removeBackground } = await import('@imgly/background-removal')
   const out = await removeBackground(blob, {
-    model: 'isnet_fp16',
+    model: 'medium',
     output: { format: 'image/png', quality: 1 },
     progress: progress
       ? (key, cur, tot) => {

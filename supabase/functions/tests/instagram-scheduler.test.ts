@@ -1,7 +1,6 @@
 // instagram-scheduler: secret check, publishing due rows, leaving future rows, recovering interrupted rows.
 // Needs SCHEDULER_SECRET (the Vault secret from migration 015); see supabase/functions/tests/README.md.
-import { assertEquals } from 'jsr:@std/assert@1'
-import postgres from 'npm:postgres'
+import postgres from 'postgres'
 import { handler } from '../instagram-scheduler/handler.ts'
 import {
   connectInstagram,
@@ -16,11 +15,25 @@ import {
   test,
 } from './helpers.ts'
 
+type RuntimeGlobals = {
+  Deno?: { env?: { get(name: string): string | undefined } }
+  process?: { env?: Record<string, string | undefined> }
+}
+const runtime = globalThis as typeof globalThis & RuntimeGlobals
+const env = (name: string) => runtime.process?.env?.[name] ?? runtime.Deno?.env?.get(name)
+
+function assertEquals(actual: unknown, expected: unknown, message?: string) {
+  if (!Object.is(actual, expected)) {
+    const prefix = message ? `${message}: ` : ''
+    throw new Error(`${prefix}Expected ${String(expected)}, got ${String(actual)}`)
+  }
+}
+
 // CI sets SCHEDULER_SECRET. Locally, read it from the local Vault over the normal database URL.
-let SECRET = Deno.env.get('SCHEDULER_SECRET') ?? ''
+let SECRET = env('SCHEDULER_SECRET') ?? ''
 async function secret() {
   if (SECRET) return SECRET
-  const url = Deno.env.get('DB_URL') || Deno.env.get('SUPABASE_DB_URL') || ''
+  const url = env('DB_URL') || env('SUPABASE_DB_URL') || ''
   if (!url) throw new Error('SCHEDULER_SECRET is not set')
   const sql = postgres(url, { max: 1 })
   try {
