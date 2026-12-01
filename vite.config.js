@@ -3,6 +3,10 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  // Keep the ONNX WASM URL out of Vite's dependency optimizer; its optimized dev URL resolves to HTML.
+  optimizeDeps: {
+    exclude: ['@imgly/background-removal', 'onnxruntime-web'],
+  },
   build: {
     rollupOptions: {
       output: {
