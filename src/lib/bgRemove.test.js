@@ -189,6 +189,27 @@ describe('floodRemove', () => {
     expect(alphas.some((a) => a > 200)).toBe(true)
   })
 
+  test('removes only edge-connected background and keeps secondary objects', async () => {
+    const px = pixels(48, 48, (x, y) => {
+      if (x >= 5 && x <= 21 && y >= 8 && y <= 35) return [20, 20, 20]
+      if (x >= 25 && x <= 38 && y >= 14 && y <= 29) return [40, 40, 40]
+      return [250, 250, 250]
+    })
+
+    const out = await floodRemove(imageBlob(px))
+    const data = out.__px.data
+    const visiblePixels = (r) => {
+      let n = 0
+      for (let i = 0; i < data.length; i += 4)
+        if (data[i] === r && data[i + 1] === r && data[i + 2] === r && data[i + 3] >= 32) n++
+      return n
+    }
+
+    expect(visiblePixels(20)).toBeGreaterThan(300)
+    expect(visiblePixels(40)).toBeGreaterThan(100)
+    expect(data.some((value, i) => i % 4 === 3 && value === 0)).toBe(true)
+  })
+
   test('does not strip a photo that is already transparent or has a busy border', async () => {
     const cut = pixels(32, 32, (x, y) => [20, 20, 20, x > 8 && x < 24 && y > 8 && y < 24 ? 255 : 0])
     expect(await floodRemove(imageBlob(cut))).toBeNull()
@@ -231,6 +252,32 @@ describe('aiRemove', () => {
     expect(alphas).toContain(0)
     expect(alphas).toContain(255)
   })
+
+  test('preserves smaller disconnected product objects and accessories', async () => {
+    const composition = pixels(100, 100, (x, y) => {
+      if (x >= 10 && x <= 49 && y >= 12 && y <= 71) return [20, 20, 20, 255]
+      if (x >= 51 && x <= 63 && y >= 22 && y <= 43) return [40, 40, 40, 255]
+      if (x >= 70 && x <= 71 && y >= 20 && y <= 65) return [60, 60, 60, 255]
+      if (x >= 75 && x <= 89 && y >= 68 && y <= 73) return [80, 80, 80, 255]
+      return [250, 250, 250, 0]
+    })
+    const blob = imageBlob(composition)
+    vi.mocked(removeBackground).mockResolvedValue(blob)
+
+    const out = await aiRemove(blob)
+    const data = out.__px.data
+    const visiblePixels = (r, g, b) => {
+      let n = 0
+      for (let i = 0; i < data.length; i += 4)
+        if (data[i] === r && data[i + 1] === g && data[i + 2] === b && data[i + 3] >= 32) n++
+      return n
+    }
+
+    expect(visiblePixels(20, 20, 20)).toBeGreaterThan(1000)
+    expect(visiblePixels(40, 40, 40)).toBeGreaterThan(100)
+    expect(visiblePixels(60, 60, 60)).toBeGreaterThan(50)
+    expect(visiblePixels(80, 80, 80)).toBeGreaterThan(50)
+  })
 })
 
 describe('removeProductBackground', () => {
@@ -246,7 +293,18 @@ describe('removeProductBackground', () => {
     expect(removeBackground).not.toHaveBeenCalled()
   })
 
-  test('falls back to AI medium when flood-fill cannot handle a complex border', async () => {
+  test('does not invoke AI when flood-fill cannot handle a complex border', async () => {
+    const busy = imageBlob(
+      pixels(32, 32, (x, y) => [(x * 50) % 255, (y * 90) % 255, (x * y) % 255]),
+    )
+
+    const out = await removeProductBackground(busy)
+
+    expect(out).toBeNull()
+    expect(removeBackground).not.toHaveBeenCalled()
+  })
+
+  test('a separate AI request works after flood-fill returns null', async () => {
     const busy = imageBlob(
       pixels(32, 32, (x, y) => [(x * 50) % 255, (y * 90) % 255, (x * y) % 255]),
     )
@@ -256,17 +314,15 @@ describe('removeProductBackground', () => {
       ),
     )
     vi.mocked(removeBackground).mockResolvedValue(result)
-    const onMethod = vi.fn()
 
-    const out = await removeProductBackground(busy, { onMethod })
+    expect(await removeProductBackground(busy)).toBeNull()
+    const out = await removeProductBackground(busy, { ai: true })
 
     expect(out).toBeInstanceOf(Blob)
-    expect(out.type).toBe('image/png')
     expect(removeBackground).toHaveBeenCalledWith(
       busy,
       expect.objectContaining({ model: 'medium' }),
     )
-    expect(onMethod).toHaveBeenCalledWith('ai')
   })
 
   test('explicit AI runs directly without attempting flood-fill', async () => {
@@ -277,29 +333,22 @@ describe('removeProductBackground', () => {
       ),
     )
     vi.mocked(removeBackground).mockResolvedValue(result)
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
     await removeProductBackground(invalidForCanvas, { ai: true })
 
-    expect(warn).not.toHaveBeenCalled()
     expect(removeBackground).toHaveBeenCalledWith(
       invalidForCanvas,
       expect.objectContaining({ model: 'medium' }),
     )
   })
 
-  test('falls back to AI if flood-fill throws, and surfaces AI errors to the caller', async () => {
+  test('does not fall back when flood-fill throws, and surfaces AI errors to the caller', async () => {
     const invalidForCanvas = new Blob(['input'], { type: 'image/jpeg' })
-    const result = imageBlob(
-      pixels(32, 32, (x, y) =>
-        x > 8 && x < 24 && y > 8 && y < 24 ? [20, 20, 20] : [250, 250, 250, 0],
-      ),
-    )
-    vi.mocked(removeBackground).mockResolvedValueOnce(result)
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-    await expect(removeProductBackground(invalidForCanvas)).resolves.toBeInstanceOf(Blob)
-    expect(warn).toHaveBeenCalledOnce()
+    await expect(removeProductBackground(invalidForCanvas)).rejects.toThrow(
+      'test image has no pixels',
+    )
+    expect(removeBackground).not.toHaveBeenCalled()
 
     vi.mocked(removeBackground).mockRejectedValueOnce(new Error('AI model failed'))
     await expect(removeProductBackground(invalidForCanvas, { ai: true })).rejects.toThrow(
