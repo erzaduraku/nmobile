@@ -51,7 +51,7 @@ export default function PhotoTab({ ed }) {
           <button
             type="button"
             disabled={Boolean(busy)}
-            onClick={() => setBgRemoved(!bg.removed, !bg.smooth)}
+            onClick={() => setBgRemoved(!bg.removed)}
             className={`mt-3 w-full flex items-center justify-between rounded-xl border-2 px-4 py-3 ${bg.removed ? 'border-brand bg-red-50' : 'border-neutral-200'}`}
           >
             <span className="flex items-center gap-3">

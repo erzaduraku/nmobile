@@ -312,6 +312,25 @@ export async function aiRemove(blob, progress) {
   }
 }
 
+// The explicit AI action skips flood-fill; the main action falls back to AI if flood-fill fails.
+export async function removeProductBackground(blob, { ai = false, progress, onMethod } = {}) {
+  if (ai) {
+    onMethod?.('ai')
+    return aiRemove(blob, progress)
+  }
+
+  let out = null
+  try {
+    out = await floodRemove(blob)
+  } catch (error) {
+    console.warn('Flood-fill failed; falling back to AI', error)
+  }
+  if (out instanceof Blob && out.type === 'image/png' && out.size > 0) return out
+
+  onMethod?.('ai')
+  return aiRemove(blob, progress)
+}
+
 // Quick check used when a saved photo is reopened: would the fast path apply?
 export async function canFlood(blob) {
   const img = await blobToImg(blob)

@@ -33,7 +33,7 @@ import {
 } from '../features/instagram/instagram.js'
 import { LS, loadImg } from '../lib/storage.js'
 import { fmtWhen } from '../features/posts/schedule.js'
-import { floodRemove, aiRemove, canFlood } from '../lib/bgRemove.js'
+import { floodRemove, removeProductBackground, canFlood } from '../lib/bgRemove.js'
 import {
   idbPut,
   idbGet,
@@ -111,6 +111,7 @@ export default function useEditor(user) {
   // (only kept while the background is removed, so "Rikthe origjinalin" works after reload); dirty = not yet on server
   const photoRef = useRef({ blob: null, orig: null, dirty: false })
   const [bg, setBg] = useState({ removed: false, smooth: false, busy: '', progress: 0 }) // background-removal UI state
+  const bgTaskRef = useRef(false)
   const photo2Saved = useRef('') // x.photo2 value last uploaded to the server row
   const restoring = useRef(false),
     warned = useRef(false)
@@ -1135,9 +1136,11 @@ export default function useEditor(user) {
     const f = e.target.files?.[0]
     if (!f) return
     e.target.value = ''
+    if (bgTaskRef.current) return
+    bgTaskRef.current = true
+    setBg({ removed: false, smooth: false, busy: 'flood', progress: 0 })
     try {
       const b = await prepPhoto(f)
-      setBg({ removed: false, smooth: false, busy: 'flood', progress: 0 })
       let cut = null,
         a = { smooth: false, alpha: false }
       try {
@@ -1156,36 +1159,45 @@ export default function useEditor(user) {
     } catch {
       setBg((s) => ({ ...s, busy: '' }))
       say('Fotoja nuk u lexua – provo një tjetër')
+    } finally {
+      bgTaskRef.current = false
     }
   }
-  // on = remove the background (fast flood fill, or the AI for busy backgrounds / when ai = true); off = original
+  // The main action tries flood-fill then AI; the explicit AI action skips flood-fill.
   async function setBgRemoved(on, ai = false) {
     const cur = photoRef.current
-    if (!cur.blob || bg.busy) return
-    if (!on) {
-      if (cur.orig) {
-        await applyPhoto(cur.orig, null)
-        setBg((s) => ({ ...s, removed: false }))
-      }
-      return
-    }
-    const src = cur.orig || cur.blob
-    setBg((s) => ({ ...s, busy: ai ? 'ai' : 'flood', progress: 0 }))
+    if (!cur.blob || bgTaskRef.current) return
+    bgTaskRef.current = true
     try {
-      let out = null
-      if (!ai) out = await floodRemove(src, { force: true })
-      if (!out) {
-        ai = true
-        setBg((s) => ({ ...s, busy: 'ai' }))
-        out = await aiRemove(src, (v) => setBg((s) => ({ ...s, progress: v })))
+      if (!on) {
+        if (cur.orig) {
+          await applyPhoto(cur.orig, null)
+          setBg((s) => ({ ...s, removed: false }))
+        }
+        return
       }
+      const src = cur.orig || cur.blob
+      let method = ai ? 'ai' : 'flood'
+      setBg((s) => ({ ...s, busy: method, progress: 0 }))
+      const out = await removeProductBackground(src, {
+        ai,
+        progress: (v) => setBg((s) => ({ ...s, progress: v })),
+        onMethod: (next) => {
+          method = next
+          setBg((s) => ({ ...s, busy: next, progress: 0 }))
+        },
+      })
       await applyPhoto(out, src)
       setBg((s) => ({ ...s, removed: true, busy: '' }))
-      say(ai ? 'Sfondi u hoq (AI)' : 'Sfondi u hoq')
+      say(method === 'ai' ? 'Sfondi u hoq (AI)' : 'Sfondi u hoq')
     } catch (err) {
       console.error(err)
       setBg((s) => ({ ...s, busy: '' }))
-      say('Heqja e sfondit dështoi – provo përsëri')
+      say(
+        on ? 'Heqja e sfondit dështoi – provo përsëri' : 'Rikthimi i fotos dështoi – provo përsëri',
+      )
+    } finally {
+      bgTaskRef.current = false
     }
   }
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { removeBackground } from '@imgly/background-removal'
-import { aiRemove, analyse, canFlood, floodRemove } from './bgRemove.js'
+import { aiRemove, analyse, canFlood, floodRemove, removeProductBackground } from './bgRemove.js'
 
 // jsdom cannot decode image bytes. blobToImg only supplies the pixels the real
 // flood fill then reads through a pixel canvas. The removal code itself is not stubbed.
@@ -140,10 +140,15 @@ function imageBlob(px) {
 }
 
 beforeEach(() => {
+  vi.mocked(removeBackground).mockReset()
   URL.revokeObjectURL = () => {}
   const real = document.createElement.bind(document)
   document.createElement = (tag, ...args) =>
     String(tag).toLowerCase() === 'canvas' ? makeCanvas() : real(tag, ...args)
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 describe('analyse', () => {
@@ -207,6 +212,98 @@ describe('aiRemove', () => {
     expect(removeBackground).toHaveBeenCalledWith(
       blob,
       expect.objectContaining({ model: 'medium' }),
+    )
+  })
+
+  test('keeps connected fine alpha details from the AI cut-out', async () => {
+    const details = pixels(40, 40, (x, y) => {
+      if (x >= 15 && x <= 25 && y >= 14 && y <= 27) return [20, 20, 20, 255]
+      if (x === 20 && y >= 9 && y <= 13) return [20, 20, 20, 100]
+      return [250, 250, 250, 0]
+    })
+    const blob = imageBlob(details)
+    vi.mocked(removeBackground).mockResolvedValue(blob)
+
+    const out = await aiRemove(blob)
+    const alphas = out.__px.data.filter((_, i) => i % 4 === 3)
+
+    expect(alphas).toContain(100)
+    expect(alphas).toContain(0)
+    expect(alphas).toContain(255)
+  })
+})
+
+describe('removeProductBackground', () => {
+  test('uses flood-fill for a uniform background without invoking AI', async () => {
+    const px = pixels(40, 40, (x, y) =>
+      x > 12 && x < 28 && y > 10 && y < 30 ? [20, 20, 20] : [250, 250, 250],
+    )
+
+    const out = await removeProductBackground(imageBlob(px))
+
+    expect(out).toBeInstanceOf(Blob)
+    expect(out.__px.data.some((value, i) => i % 4 === 3 && value === 0)).toBe(true)
+    expect(removeBackground).not.toHaveBeenCalled()
+  })
+
+  test('falls back to AI medium when flood-fill cannot handle a complex border', async () => {
+    const busy = imageBlob(
+      pixels(32, 32, (x, y) => [(x * 50) % 255, (y * 90) % 255, (x * y) % 255]),
+    )
+    const result = imageBlob(
+      pixels(32, 32, (x, y) =>
+        x > 8 && x < 24 && y > 8 && y < 24 ? [20, 20, 20] : [250, 250, 250, 0],
+      ),
+    )
+    vi.mocked(removeBackground).mockResolvedValue(result)
+    const onMethod = vi.fn()
+
+    const out = await removeProductBackground(busy, { onMethod })
+
+    expect(out).toBeInstanceOf(Blob)
+    expect(out.type).toBe('image/png')
+    expect(removeBackground).toHaveBeenCalledWith(
+      busy,
+      expect.objectContaining({ model: 'medium' }),
+    )
+    expect(onMethod).toHaveBeenCalledWith('ai')
+  })
+
+  test('explicit AI runs directly without attempting flood-fill', async () => {
+    const invalidForCanvas = new Blob(['input'], { type: 'image/jpeg' })
+    const result = imageBlob(
+      pixels(32, 32, (x, y) =>
+        x > 8 && x < 24 && y > 8 && y < 24 ? [20, 20, 20] : [250, 250, 250, 0],
+      ),
+    )
+    vi.mocked(removeBackground).mockResolvedValue(result)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await removeProductBackground(invalidForCanvas, { ai: true })
+
+    expect(warn).not.toHaveBeenCalled()
+    expect(removeBackground).toHaveBeenCalledWith(
+      invalidForCanvas,
+      expect.objectContaining({ model: 'medium' }),
+    )
+  })
+
+  test('falls back to AI if flood-fill throws, and surfaces AI errors to the caller', async () => {
+    const invalidForCanvas = new Blob(['input'], { type: 'image/jpeg' })
+    const result = imageBlob(
+      pixels(32, 32, (x, y) =>
+        x > 8 && x < 24 && y > 8 && y < 24 ? [20, 20, 20] : [250, 250, 250, 0],
+      ),
+    )
+    vi.mocked(removeBackground).mockResolvedValueOnce(result)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await expect(removeProductBackground(invalidForCanvas)).resolves.toBeInstanceOf(Blob)
+    expect(warn).toHaveBeenCalledOnce()
+
+    vi.mocked(removeBackground).mockRejectedValueOnce(new Error('AI model failed'))
+    await expect(removeProductBackground(invalidForCanvas, { ai: true })).rejects.toThrow(
+      'AI model failed',
     )
   })
 })
