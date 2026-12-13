@@ -5,6 +5,7 @@ import { startInstagramLogin } from '../instagram/instagram.js'
 import { postStatus, isPlanned } from './postsApi.js'
 import { fmtWhen } from './schedule.js'
 import ScheduleModal from './ScheduleModal.jsx'
+import AIAdsAdvisor from './AIAdsAdvisor.jsx'
 import ImageLightbox from '../../components/ui/ImageLightbox.jsx'
 import Modal from '../../components/ui/Modal.jsx'
 
@@ -87,6 +88,7 @@ export default function PostsTab({ ed }) {
       {canStats && statsNeedReconnect && igFeed.code !== 'reconnect' && (
         <ReconnectNotice title="Lidhe sërish Instagramin për statistikat" text="Për shikimet, arritjen, ruajtjet dhe ndarjet duhet leje e re nga Instagrami." />
       )}
+      {canStats && f !== 'draft' && !statsNeedReconnect && <AIAdsAdvisor posts={posts} igUrlFor={igUrlFor} />}
       {promoPost && f !== 'draft' && (
         <div className="mb-4 rounded-2xl border-2 border-brand bg-brand-soft p-3 flex gap-3 items-center">
           {promoPost.url ? <img src={promoPost.url} alt="" className="w-14 h-14 rounded-xl object-cover shrink-0" /> : <div className="w-14 h-14 rounded-xl bg-neutral-100 shrink-0" />}
