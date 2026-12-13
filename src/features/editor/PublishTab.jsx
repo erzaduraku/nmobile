@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Send, Download, Copy, Shuffle, Loader2, Zap as Instagram, ExternalLink, CheckCircle2, Repeat, Undo2, AlignLeft, ListChecks, CalendarClock, BadgePercent, MessageCircleQuestion, Briefcase, List, Tag, Phone, Hash } from 'lucide-react'
+import { Send, Download, Copy, Sparkles, Loader2, Zap as Instagram, ExternalLink, CheckCircle2, Repeat, Undo2, AlignLeft, ListChecks, CalendarClock, BadgePercent, MessageCircleQuestion, Briefcase, List, Tag, Phone, Hash } from 'lucide-react'
 import Modal from '../../components/ui/Modal.jsx'
 import ScheduleModal from '../posts/ScheduleModal.jsx'
+import { generateAiCaption } from './aiCaption.js'
 import { CAPTION_STYLES, HASHTAG_SETS, IG_MAX_CHARS, IG_MAX_TAGS, countTags } from './caption.js'
 
 const STYLE_ICON = { short: AlignLeft, detailed: ListChecks, offer: BadgePercent, question: MessageCircleQuestion, pro: Briefcase, bullets: List }
@@ -12,7 +13,19 @@ const Switch = ({ on, onClick, icon: I, label, disabled }) => (
 )
 
 export default function PublishTab({ ed }) {
-  const { caption, copyCaption, download, ig, igBusy, igLink, publishDirect, setCaption, setCaptionEdited, setVariant, share, published, igUrlFor, capOpts, setCapOpts, captionEdited, contact = {}, schedulePost, user } = ed
+  const { caption, copyCaption, download, ig, igBusy, igLink, publishDirect, setCaption, setCaptionEdited, setVariant, share, published, igUrlFor, capOpts, setCapOpts, captionEdited, contact = {}, schedulePost, user, say } = ed
+  const [aiBusy, setAiBusy] = useState(false)
+  // Groq writes a new Albanian caption; on any failure the current caption stays and the built-in generator keeps working
+  async function genAi() {
+    if (aiBusy) return
+    setAiBusy(true)
+    try {
+      const text = await generateAiCaption(ed, caption)
+      if (captionEdited || !mine) setMine(caption)
+      setCaption(text); setCaptionEdited(true)
+    } catch (e) { say(e?.message || 'Gjenerimi me AI dështoi. Provo sërish.') }
+    setAiBusy(false)
+  }
   const [mine, setMine] = useState('') // the user's own edited text, kept when a new caption is generated
   // regenerate with new options / phrasing; an edited text can be brought back with "Rikthe tekstin tënd"
   const regen = (patch, shuffle) => { if (captionEdited) setMine(caption); if (patch) setCapOpts(patch); if (shuffle) setVariant((v) => v + 1); setCaptionEdited(false) }
@@ -59,7 +72,7 @@ export default function PublishTab({ ed }) {
                   {HASHTAG_SETS.map(([id, l]) => <button key={id} onClick={() => regen({ tags: id })} className={`rounded-lg py-1.5 text-sm font-bold ${capOpts.tags === id ? 'bg-white shadow text-neutral-900' : 'text-neutral-500'}`}>{l}</button>)}
                 </div>
               </div>
-              <div className="flex justify-end -mb-2"><button className="text-brand font-bold text-sm py-1 flex items-center gap-1" onClick={() => regen(null, true)}><Shuffle size={16} /> Gjenero tjetër</button></div>
+              <div className="flex justify-end -mb-2"><button className="text-brand font-bold text-sm py-1 flex items-center gap-1" disabled={aiBusy} onClick={genAi}>{aiBusy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />} {aiBusy ? 'Duke gjeneruar…' : 'Gjenero me AI'}</button></div>
               <textarea className="field text-base leading-snug" rows={Math.min(26, Math.max(8, caption.split("\n").length + 5))} value={caption} onChange={(e) => { setCaption(e.target.value); setCaptionEdited(true) }} aria-label="Caption" />
               <div className="flex items-center justify-between text-xs -mt-1">
                 <span className={over ? 'text-red-600 font-bold' : 'text-neutral-500'}>{len}/{IG_MAX_CHARS} shkronja · {tags}/{IG_MAX_TAGS} hashtag</span>
