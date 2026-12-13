@@ -1,0 +1,9 @@
+# Only the settings the new AI functions need; everything else keeps the Supabase defaults.
+# These two check the logged-in user themselves (userFrom in _shared/common.ts). The gateway's JWT check is off
+# because it rejects the request without CORS headers, which the browser reports as "Failed to send a request".
+
+[functions.generate-caption]
+verify_jwt = false
+
+[functions.analyze-ad]
+verify_jwt = false
