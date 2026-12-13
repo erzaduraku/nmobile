@@ -1,0 +1,12 @@
+node_modules
+dist
+build
+coverage
+playwright-report
+test-results
+blob-report
+package-lock.json
+
+# Supabase CLI local state
+supabase/.temp
+supabase/.branches

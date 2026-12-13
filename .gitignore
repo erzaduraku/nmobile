@@ -7,3 +7,11 @@ dist/
 **/.env.local
 *.zip
 .DS_Store
+coverage/
+playwright-report/
+test-results/
+blob-report/
+docker.env
+# Supabase CLI local state
+supabase/.branches/
+supabase/.temp/

@@ -1,0 +1,9 @@
+# Keep LF in every checkout (also with core.autocrlf=true on Windows), matching Prettier's endOfLine.
+* text=auto eol=lf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff binary
+*.woff2 binary
