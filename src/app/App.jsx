@@ -1,14 +1,14 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
-import Logo from '../components/ui/Logo.jsx'
-import Auth from '../features/auth/Auth.jsx'
-import NewPassword from '../features/auth/NewPassword.jsx'
-import { supabase, supabaseReady } from '../lib/supabase.js'
-import { LS } from '../lib/storage.js'
-import Spinner from '../components/ui/Spinner.jsx'
+import Logo from '@/components/ui/Logo.jsx'
+import Auth from '@/features/auth/components/Auth.jsx'
+import NewPassword from '@/features/auth/components/NewPassword.jsx'
+import { supabase, supabaseReady } from '@/lib/supabase/client.js'
+import { LS } from '@/lib/storage/localStorage.js'
+import Spinner from '@/components/ui/Spinner.jsx'
 
 // The editor (templates, canvas, Instagram) is downloaded only after login
-const Editor = lazy(() => import('./Editor.jsx'))
+const AppShell = lazy(() => import('./AppShell.jsx'))
 
 // Entry gate: splash -> (missing config notice | login | editor)
 export default function App() {
@@ -38,7 +38,7 @@ export default function App() {
     </div>
   )
   if (supabaseReady && !session) return <Auth />
-  return <>{recovery && <NewPassword done={() => setRecovery(false)} />}<Suspense fallback={<Spinner full />}><Editor user={session?.user || null} /></Suspense></>
+  return <>{recovery && <NewPassword done={() => setRecovery(false)} />}<Suspense fallback={<Spinner full />}><AppShell user={session?.user || null} /></Suspense></>
 }
 
 // ---------- Redaktori me tabs ----------

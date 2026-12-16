@@ -7,3 +7,11 @@ dist/
 **/.env.local
 *.zip
 .DS_Store
+
+# Supabase CLI local state
+supabase/.temp/
+
+# scripts/render.mjs output (OUT=...)
+n-mobile-renders/
+renders/
+render-output/

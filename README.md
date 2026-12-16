@@ -54,7 +54,7 @@ PWA instalohet vetëm përmes **HTTPS** (ose localhost).
 
 Templates (secili Post 1080×1350 dhe Story 1080×1920, me çdo temë): **Hero i kuq, E kuqe e plotë, Studio, Katalog i bardhë, Bento, Ofertë, Sot në stok, Diagonale, Detaj, Dy produkte, Çmimi si hero, Specifikime, Karta**.
 
-Temat janë te `src/features/themes/themes.json` (Standard, Stinët, Festat); aplikacioni sugjeron temën sipas datës. Kontakti i dyqanit (telefon, WhatsApp, adresë, Instagram) vendoset te Cilësime.
+Temat janë te `src/features/themes/data/themes.json` (Standard, Stinët, Festat); aplikacioni sugjeron temën sipas datës. Kontakti i dyqanit (telefon, WhatsApp, adresë, Instagram) vendoset te Cilësime.
 Detajet: modeli (shkronjat rregullohen vetë, p.sh. “iphone 18 pro” → “iPhone 18 Pro”), çmimi (opsional), oferta (“20” → “-20%”), specifikat, info/garancion, teksti i butonit.
 
 ## Shënime

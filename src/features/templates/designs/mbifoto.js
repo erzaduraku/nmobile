@@ -1,4 +1,4 @@
-import { drawLogo, drawDeco, font, rr, fit, wrapFit } from '../../../lib/canvas/draw.js'
+import { drawLogo, drawDeco, font, rr, fit, wrapFit } from '@/lib/canvas/draw.js'
 import { slashPath, offerTag, specParts, shade, fmtPrice, ink } from '../shared/blocks.js'
 import { metaRows, metaRow, colorsRow } from '../shared/meta.js'
 import { safe, footer, contactItems, topTitle } from '../shared/kit.js'

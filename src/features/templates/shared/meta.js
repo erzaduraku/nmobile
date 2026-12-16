@@ -1,4 +1,4 @@
-import { font, rr } from '../../../lib/canvas/draw.js'
+import { font, rr } from '@/lib/canvas/draw.js'
 
 // Versioni / rajoni i pajisjes. flag: eu | us | jp | globe | null
 export const REGIONS = [
