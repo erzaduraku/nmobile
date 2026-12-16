@@ -2,7 +2,7 @@ import { Plus, History, ChevronRight, Zap } from 'lucide-react'
 
 // Home: one big primary action + recent posts.
 export default function HomePage({ ed, onPhoto, openPosts, openEditor, openSettings }) {
-  const { posts, img, ig, user } = ed
+  const { posts, postsBusy, img, ig, user } = ed
   return (
     <div className="space-y-6">
       <div>
@@ -23,7 +23,8 @@ export default function HomePage({ ed, onPhoto, openPosts, openEditor, openSetti
       )}
       <div>
         <div className="flex items-center justify-between mb-2"><h2 className="font-extrabold text-lg">Postimet e fundit</h2>{posts.length > 0 && <button className="text-brand font-bold text-sm" onClick={openPosts}>Shiko të gjitha</button>}</div>
-        {!posts.length ? <div className="text-center text-neutral-400 py-8 rounded-2xl bg-neutral-50"><History size={32} className="mx-auto mb-1" />Ende nuk ke postime.</div>
+        {!posts.length && postsBusy ? <div className="grid grid-cols-3 gap-2">{[0, 1, 2].map((i) => <div key={i} className="rounded-xl bg-neutral-200 animate-pulse aspect-[4/5]" />)}</div>
+          : !posts.length ? <div className="text-center text-neutral-400 py-8 rounded-2xl bg-neutral-50"><History size={32} className="mx-auto mb-1" />Ende nuk ke postime.</div>
           : <div className="grid grid-cols-3 gap-2">{posts.slice(0, 6).map((p) => <button key={p.id} onClick={openPosts} className="rounded-xl overflow-hidden bg-neutral-100 aspect-[4/5]">{p.url && <img src={p.url} alt="" className="w-full h-full object-cover" />}</button>)}</div>}
       </div>
     </div>

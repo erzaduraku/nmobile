@@ -14,9 +14,13 @@ export default function useInstagram(c) {
   const { user, say, contact, th, data, tpl, type, caption, captionOk, photoRef, idRef, pathsRef, photo2Saved, draftT, dirty, setPublished, publishedRef, setIgLink, thumb, metaNow, persist, remember, posts, setPosts, postsBusy, refreshPosts } = c
   const [ig, setIg] = useState(null)
   const [igBusy, setIgBusy] = useState(false)
+  const [igLoading, setIgLoading] = useState(Boolean(user)) // account lookup running
+  const [igConnecting, setIgConnecting] = useState(false) // finishing the Instagram login (?code in the URL)
   useEffect(() => {
-    if (!user) return
-    finishInstagramLogin().then((r) => { if (r) say(r.missingInsights ? `Instagrami u lidh (@${r.username}), por pa lejen për statistikat – shtoje te Meta dhe lidhe sërish` : 'Instagrami u lidh: @' + r.username) }).catch((e) => say('Lidhja e Instagramit dështoi: ' + e.message)).finally(() => getInstagramAccount().then(setIg).catch(() => {}))
+    if (!user) { setIgLoading(false); return }
+    setIgLoading(true)
+    if (/[?&]code=/.test(location.search)) setIgConnecting(true)
+    finishInstagramLogin().then((r) => { if (r) say(r.missingInsights ? `Instagrami u lidh (@${r.username}), por pa lejen për statistikat – shtoje te Meta dhe lidhe sërish` : 'Instagrami u lidh: @' + r.username) }).catch((e) => say('Lidhja e Instagramit dështoi: ' + e.message)).finally(() => { setIgConnecting(false); getInstagramAccount().then(setIg).catch(() => {}).finally(() => setIgLoading(false)) })
   }, [user])
   // Full-size render, as sent to Instagram
   async function fullCanvas() { const c = document.createElement('canvas'); await fontsReady(); renderTo(c, tpl, type, th, data, 1); return c }
@@ -148,5 +152,5 @@ export default function useInstagram(c) {
   // Only for rows published to Instagram (media id or permalink); null otherwise
   const igUrlFor = (p) => (postStatus(p) === 'posted' ? p.ig_permalink || igProfileUrl(ig?.username || contact.instagram) : null)
 
-  return { ig, setIg, igBusy, setIgBusy, igFeed, refreshInstagram, stats, refreshStats, statsNeedReconnect, postsView, igUrlFor, publishDirect, schedulePost }
+  return { ig, setIg, igLoading, igConnecting, igBusy, setIgBusy, igFeed, refreshInstagram, stats, refreshStats, statsNeedReconnect, postsView, igUrlFor, publishDirect, schedulePost }
 }

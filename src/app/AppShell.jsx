@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import Logo from '@/components/ui/Logo.jsx'
 import Spinner from '@/components/ui/Spinner.jsx'
+import BusyOverlay from '@/components/ui/BusyOverlay.jsx'
 import Toast from '@/components/ui/Toast.jsx'
 import BottomNav from '@/components/layout/BottomNav.jsx'
 import useEditor from '@/features/editor/hooks/useEditor.js'
@@ -22,7 +23,11 @@ export default function AppShell({ user }) {
   const ed = { ...base, reuse: async (p) => { await reuse(p); setScreen('editor') } }
   useEffect(() => { if (screen !== 'editor') refreshPosts() }, [screen])
 
-  const startNew = async (e) => { base.newPost(); await onPhoto(e); setScreen('editor') }
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const startNew = async (e) => {
+    setPhotoBusy(true)
+    try { base.newPost(); await onPhoto(e); setScreen('editor') } finally { setPhotoBusy(false) }
+  }
 
   if (screen === 'editor') return <EditorScreen ed={ed} onHome={() => setScreen('home')} />
 
@@ -38,6 +43,7 @@ export default function AppShell({ user }) {
       </main>
       <BottomNav screen={screen} onChange={setScreen} />
       <Toast message={toast} />
+      {photoBusy && <BusyOverlay text="Po përgatitet fotoja…" />}
     </div>
   )
 }

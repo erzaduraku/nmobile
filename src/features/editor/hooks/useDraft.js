@@ -168,18 +168,20 @@ export default function useDraft(c) {
   }, [img, model, price, offer, spec, info, cta, code, region, noActive, x, tpl, type, theme])
   async function makeBlob() { const c = document.createElement('canvas'); await fontsReady(); renderTo(c, tpl, type, th, data, 1); return new Promise((res) => c.toBlob(res, 'image/png')) }
   const fileName = () => `nmobile-${(model || 'postim').replace(/[^\w-]+/g, '-').toLowerCase()}-${type}.png`
+  const [exporting, setExporting] = useState(false) // the image blob is being rendered (Shkarko / Shpërndaj)
+  async function exportBlob() { setExporting(true); try { return await makeBlob() } finally { setExporting(false) } }
   async function download() {
-    const b = await makeBlob(); remember(b); const url = URL.createObjectURL(b)
+    const b = await exportBlob(); remember(b); const url = URL.createObjectURL(b)
     const a = document.createElement('a'); a.href = url; a.download = fileName(); document.body.appendChild(a); a.click(); a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 3000); say('Fotoja u shkarkua')
   }
   async function share() {
     await c.copyCaption(true)
-    const b = await makeBlob(); const file = new File([b], fileName(), { type: 'image/png' })
+    const b = await exportBlob(); const file = new File([b], fileName(), { type: 'image/png' })
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file], text: c.caption }); remember(b); say('Caption-i u kopjua – ngjite në Instagram') } catch (e) { if (e.name !== 'AbortError') say('Ndarja dështoi') }
     } else { await download(); say('Fotoja u shkarkua dhe caption-i u kopjua') }
   }
 
-  return { type, setType, tpl, setTpl, theme, setTheme, model, setModel, price, setPrice, offer, setOffer, specF, spec, setSpecField, setSpec, x, setX, setXAll, img2, code, setCode, region, setRegion, noActive, setNoActive, draftId, setDraftId, draftState, opening, info, setInfo, cta, setCta, igLink, setIgLink, published, publishedRef, setPublished, idRef, pathsRef, photo2Saved, restoring, draftT, dirty, metaNow, thumb, persist, remember, saveDraft, reuse, newPost, th, data, makeBlob, fileName, download, share }
+  return { type, setType, tpl, setTpl, theme, setTheme, model, setModel, price, setPrice, offer, setOffer, specF, spec, setSpecField, setSpec, x, setX, setXAll, img2, code, setCode, region, setRegion, noActive, setNoActive, draftId, setDraftId, draftState, opening, info, setInfo, cta, setCta, igLink, setIgLink, published, publishedRef, setPublished, idRef, pathsRef, photo2Saved, restoring, draftT, dirty, metaNow, thumb, persist, remember, saveDraft, reuse, newPost, th, data, makeBlob, fileName, download, share, exporting }
 }

@@ -9,7 +9,7 @@ import { CAPTION_STYLES, HASHTAG_SETS, IG_MAX_CHARS, IG_MAX_TAGS, countTags } fr
 const STYLE_ICON = { short: AlignLeft, detailed: ListChecks, offer: BadgePercent, question: MessageCircleQuestion, pro: Briefcase, bullets: List }
 
 export default function PublishStep({ ed }) {
-  const { caption, copyCaption, download, ig, igBusy, igLink, publishDirect, setCaption, setCaptionEdited, setVariant, share, published, igUrlFor, capOpts, setCapOpts, captionEdited, contact = {}, schedulePost, user, say } = ed
+  const { caption, copyCaption, download, ig, igBusy, igLink, publishDirect, setCaption, setCaptionEdited, setVariant, share, published, igUrlFor, capOpts, setCapOpts, captionEdited, contact = {}, schedulePost, user, say, exporting } = ed
   const [aiBusy, setAiBusy] = useState(false)
   // Groq writes a new Albanian caption; on any failure the current caption stays and the built-in generator keeps working
   async function genAi() {
@@ -46,9 +46,9 @@ export default function PublishStep({ ed }) {
                 {published && ig && <button className="flex items-center gap-1.5 text-sm font-semibold text-neutral-500 py-1" disabled={igBusy} onClick={() => setAgain(true)}>{igBusy ? <Loader2 size={15} className="animate-spin" /> : <Repeat size={15} />} Posto prapë</button>}
               </div>
             )}
-            <button className={`${ig ? 'btn-light' : 'btn-red text-xl'} flex items-center justify-center gap-2`} onClick={share}><Send size={22} /> {ig ? 'Shpërndaj (menyja e telefonit)' : 'Posto në Instagram'}</button>
+            <button className={`${ig ? 'btn-light' : 'btn-red text-xl'} flex items-center justify-center gap-2`} disabled={exporting} onClick={share}>{exporting ? <Loader2 size={22} className="animate-spin" /> : <Send size={22} />} {ig ? 'Shpërndaj (menyja e telefonit)' : 'Posto në Instagram'}</button>
             <div className="grid grid-cols-2 gap-3">
-              <button className="btn-light flex items-center justify-center gap-2" onClick={download}><Download size={20} /> Shkarko</button>
+              <button className="btn-light flex items-center justify-center gap-2" disabled={exporting} onClick={download}>{exporting ? <Loader2 size={20} className="animate-spin" /> : <Download size={20} />} Shkarko</button>
               <button className="btn-light flex items-center justify-center gap-2" onClick={() => copyCaption()}><Copy size={20} /> Kopjo caption</button>
             </div>
             <div className="pt-3 space-y-3">
