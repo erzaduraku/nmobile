@@ -1,7 +1,19 @@
 import { describe, it, expect } from 'vitest'
 import {
-  MIN_AGE_H, MAX_AGE_D, MIN_REACH, LIFT, GOOD_RATE, AD_MAX_CANDIDATES, CONFIDENT_REACH, SCORE_RECOMMEND, WEIGHTS,
-  interactions, engagement, pickPromote, adCandidates, finalizeAdvice,
+  MIN_AGE_H,
+  MAX_AGE_D,
+  MIN_REACH,
+  LIFT,
+  GOOD_RATE,
+  AD_MAX_CANDIDATES,
+  CONFIDENT_REACH,
+  SCORE_RECOMMEND,
+  WEIGHTS,
+  interactions,
+  engagement,
+  pickPromote,
+  adCandidates,
+  finalizeAdvice,
 } from './promote.js'
 
 const NOW = Date.parse('2026-06-10T12:00:00Z')
@@ -178,10 +190,7 @@ describe('adCandidates', () => {
   })
 
   it('compares feed posts with feed posts and reels with reels when there are 2+ of a kind', () => {
-    const posts = [
-      post('f1', 48, { reach: 300, likes: 30 }), post('f2', 48, { reach: 300, likes: 30 }),
-      post('r1', 48, { reach: 300, likes: 90, media_product_type: 'REELS' }),
-    ]
+    const posts = [post('f1', 48, { reach: 300, likes: 30 }), post('f2', 48, { reach: 300, likes: 30 }), post('r1', 48, { reach: 300, likes: 90, media_product_type: 'REELS' })]
     const { candidates } = adCandidates(posts, NOW)
     expect(candidates.find((c) => c.id === 'f1').peers).toBe(2)
     expect(candidates.find((c) => c.id === 'r1').peers).toBe(3) // only one reel -> everyone is a peer
@@ -190,12 +199,19 @@ describe('adCandidates', () => {
   it('perf scores are clamped to 0..100', () => {
     const { candidates } = adCandidates([post('a', 48, { reach: 1000, likes: 900, saved: 500 }), post('b', 48, { reach: 1000, likes: 1 })], NOW)
     for (const c of candidates) {
-      for (const v of [c.perf, c.parts.engagement, c.parts.saves, c.parts.reach]) expect(v).toBeGreaterThanOrEqual(0), expect(v).toBeLessThanOrEqual(100)
+      for (const v of [c.perf, c.parts.engagement, c.parts.saves, c.parts.reach]) (expect(v).toBeGreaterThanOrEqual(0), expect(v).toBeLessThanOrEqual(100))
     }
   })
 
   it('facts: real data only, unknown stays null', () => {
-    const p = { ...post('a', 49, { reach: 300, likes: 10, comments: 2, saved: 1, media_product_type: 'REELS' }), model: 'iPhone 16', price: '899', offer: null, caption: 'x'.repeat(900), ig_media_id: 'm1' }
+    const p = {
+      ...post('a', 49, { reach: 300, likes: 10, comments: 2, saved: 1, media_product_type: 'REELS' }),
+      model: 'iPhone 16',
+      price: '899',
+      offer: null,
+      caption: 'x'.repeat(900),
+      ig_media_id: 'm1',
+    }
     const [c] = adCandidates([p], NOW).candidates
     expect(c.facts).toMatchObject({ id: 'a', media_id: 'm1', app_row: true, name: 'iPhone 16', price: '899', offer: null, format: 'reel', days_old: 2 })
     expect(c.facts.caption).toHaveLength(700)
@@ -217,7 +233,8 @@ describe('finalizeAdvice', () => {
   const full = (n = 10) => ({
     visual: { product_visibility: n, image_quality: n, layout: n, distractions: n, price_visibility: n },
     caption: { offer_clarity: n, call_to_action: n, product_info: n },
-    reasons: ['r1'], improvements: ['i1'],
+    reasons: ['r1'],
+    improvements: ['i1'],
   })
 
   it('no candidates -> not_enough', () => {
@@ -277,7 +294,8 @@ describe('finalizeAdvice', () => {
 
   describe('with the AI answer', () => {
     it('used only when every shortlisted post was analysed', () => {
-      const a = cand({ id: 'a' }), b = cand({ id: 'b' })
+      const a = cand({ id: 'a' }),
+        b = cand({ id: 'b' })
       expect(finalizeAdvice([a, b], { a: full() }).aiUsed).toBe(false)
       expect(finalizeAdvice([a, b], { a: full(), b: full() }).aiUsed).toBe(true)
     })

@@ -1,11 +1,9 @@
 ﻿{
-    "mssql.intelliSense.enableErrorChecking":  false,
-    "mssql.intelliSense.enableSuggestions":  false,
-    "files.associations":  {
-                               "*.sql":  "postgres"
-                           },
-    "deno.enablePaths":  [
-                             "supabase/functions"
-                         ],
-    "deno.lint":  true
+  "mssql.intelliSense.enableErrorChecking": false,
+  "mssql.intelliSense.enableSuggestions": false,
+  "files.associations": {
+    "*.sql": "postgres"
+  },
+  "deno.enablePaths": ["supabase/functions"],
+  "deno.lint": true
 }

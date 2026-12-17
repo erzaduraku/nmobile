@@ -13,9 +13,13 @@ export const EMPTY_SPECS = { ram: '', storage: '', camera: '', battery: '', scre
 const num = (v) => (v || '').trim().replace(',', '.')
 // Shton njësinë kur shkruhet vetëm numri
 export function normField(id, v) {
-  const s = num(v); if (!s) return ''
+  const s = num(v)
+  if (!s) return ''
   const n = /^\d+(\.\d+)?$/.test(s)
-  if (id === 'ram') { const r = s.replace(/\s*ram$/i, ''); return /^\d+(\.\d+)?$/.test(r) ? r + 'GB' : r.replace(/gb$/i, 'GB') }
+  if (id === 'ram') {
+    const r = s.replace(/\s*ram$/i, '')
+    return /^\d+(\.\d+)?$/.test(r) ? r + 'GB' : r.replace(/gb$/i, 'GB')
+  }
   if (id === 'storage') return n ? (Number(s) <= 4 ? s + 'TB' : s + 'GB') : s.replace(/(gb|tb)$/i, (u) => u.toUpperCase())
   if (id === 'camera') return n ? s + 'MP' : s.replace(/mp$/i, 'MP')
   if (id === 'battery') return n ? s + 'mAh' : s.replace(/mah$/i, 'mAh')
@@ -25,8 +29,12 @@ export function normField(id, v) {
 // Fushat -> tekst (rendi: RAM, Memoria, Kamera, Bateria, Ekrani)
 export function composeSpec(f) {
   const out = []
-  const r = normField('ram', f.ram); if (r) out.push(r + ' RAM')
-  for (const id of ['storage', 'camera', 'battery', 'screen']) { const v = normField(id, f[id]); if (v) out.push(v) }
+  const r = normField('ram', f.ram)
+  if (r) out.push(r + ' RAM')
+  for (const id of ['storage', 'camera', 'battery', 'screen']) {
+    const v = normField(id, f[id])
+    if (v) out.push(v)
+  }
   if ((f.extra || '').trim()) out.push(f.extra.trim())
   return out.join(' | ')
 }
@@ -35,10 +43,14 @@ const LABELS = { kamera: 'camera', camera: 'camera', bateria: 'battery', battery
 const LABELED = /^(kamera|camera|bateria|battery|ekrani|screen|display|ram|memoria|storage)\b\s*:?\s*(.+)$/i
 // Tekst i vjetër -> fusha (pjesët e panjohura ruhen te `extra`)
 export function parseSpec(text) {
-  const f = { ...EMPTY_SPECS }, extra = []
+  const f = { ...EMPTY_SPECS },
+    extra = []
   for (const p0 of splitSpec(text)) {
-    const p = p0.trim(); if (!p) continue; const q = p.toLowerCase()
-    const lab = p.match(LABELED), field = lab && LABELS[lab[1].toLowerCase()]
+    const p = p0.trim()
+    if (!p) continue
+    const q = p.toLowerCase()
+    const lab = p.match(LABELED),
+      field = lab && LABELS[lab[1].toLowerCase()]
     if (field && !f[field]) f[field] = field === 'ram' ? lab[2].replace(/\s*ram\s*/i, '').trim() : lab[2].replace(/\s+/g, '')
     else if (/\d\s*(?:gb\s*)?ram\b|\bram\b\s*\d/.test(q) && !f.ram) f.ram = p.replace(/\s*ram\s*/i, '').trim()
     else if (/\d\s*mp\b|kamer|camera/.test(q) && !f.camera) f.camera = p.replace(/\s+/g, '')
@@ -52,5 +64,10 @@ export function parseSpec(text) {
 }
 // Rreshtat për caption-in
 export function captionSpecs(f) {
-  return SPEC_FIELDS.map((x) => { const v = normField(x.id, f[x.id]); return v ? `${x.cap}: ${v}` : '' }).filter(Boolean).concat((f.extra || '').trim() ? [f.extra.trim()] : [])
+  return SPEC_FIELDS.map((x) => {
+    const v = normField(x.id, f[x.id])
+    return v ? `${x.cap}: ${v}` : ''
+  })
+    .filter(Boolean)
+    .concat((f.extra || '').trim() ? [f.extra.trim()] : [])
 }

@@ -6,7 +6,11 @@ let toastT = null
 export const useToastStore = create((set) => ({
   toast: '',
   setToast: (toast) => set({ toast }),
-  say: (m) => { set({ toast: m }); clearTimeout(toastT); toastT = setTimeout(() => set({ toast: '' }), Math.min(9000, Math.max(2600, String(m).length * 60))) },
+  say: (m) => {
+    set({ toast: m })
+    clearTimeout(toastT)
+    toastT = setTimeout(() => set({ toast: '' }), Math.min(9000, Math.max(2600, String(m).length * 60)))
+  },
 }))
 
 // for plain functions / other stores

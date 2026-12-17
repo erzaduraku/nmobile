@@ -24,9 +24,13 @@ const STEP_VIEW = { foto: PhotoStep, template: TemplateStep, tema: ThemeStep, de
 // Editor layout: step header with back + progress, live preview, the current step, sticky "Vazhdo" action.
 export default function EditorScreen({ onHome }) {
   const { tab, setTab, type, tpl, ready } = useDesignStore(useShallow((s) => ({ tab: s.tab, setTab: s.setTab, type: s.type, tpl: s.tpl, ready: s.ready })))
-  const img = usePhotoStore((s) => s.img), th = useTheme(), data = useRenderData(), preview = usePreview()
+  const img = usePhotoStore((s) => s.img),
+    th = useTheme(),
+    data = useRenderData(),
+    preview = usePreview()
   const [zoom, setZoom] = useState(null) // { src } kur pamja e madhe është hapur; src null = duke u gatuar
-  const i = STEPS.findIndex((s) => s.id === tab), next = STEPS[i + 1]
+  const i = STEPS.findIndex((s) => s.id === tab),
+    next = STEPS[i + 1]
   // Pamja e madhe: render në madhësi të plotë (1080×1350 / 1080×1920) që teksti të jetë i qartë.
   const openZoom = async () => {
     setZoom({ src: null })
@@ -34,7 +38,11 @@ export default function EditorScreen({ onHome }) {
     const url = URL.createObjectURL(b)
     setZoom((z) => (z ? { src: url } : (URL.revokeObjectURL(url), z))) // u mbyll ndërkohë
   }
-  const closeZoom = () => setZoom((z) => { if (z?.src) URL.revokeObjectURL(z.src); return null })
+  const closeZoom = () =>
+    setZoom((z) => {
+      if (z?.src) URL.revokeObjectURL(z.src)
+      return null
+    })
   const back = () => history.back() // previous step, or home from the first one (AppShell reacts to the popstate)
 
   const View = STEP_VIEW[tab] || PhotoStep
@@ -42,7 +50,13 @@ export default function EditorScreen({ onHome }) {
     <div className="min-h-full max-w-lg mx-auto flex flex-col">
       <EditorHeader steps={STEPS} index={i} enabled={img} onBack={back} onClose={onHome} onStep={setTab} />
       {preview && <PreviewBar tpl={tpl} type={type} th={th} data={data} ready={ready} onZoom={openZoom} />}
-      <main className="flex-1 p-4 pb-28"><ErrorBoundary key={tab} name={'step:' + tab}><Suspense fallback={<Spinner />}><View /></Suspense></ErrorBoundary></main>
+      <main className="flex-1 p-4 pb-28">
+        <ErrorBoundary key={tab} name={'step:' + tab}>
+          <Suspense fallback={<Spinner />}>
+            <View />
+          </Suspense>
+        </ErrorBoundary>
+      </main>
       {next && img && <StickyAction label={`Vazhdo: ${next.name}`} onClick={() => setTab(next.id)} />}
       {zoom && <ImageLightbox src={zoom.src} alt="Pamja e postimit" onClose={closeZoom} />}
       <Toast />

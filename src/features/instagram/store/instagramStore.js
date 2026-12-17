@@ -60,15 +60,37 @@ export const useInstagramStore = create((set, get) => ({
       // posting again = a new post row (the previous one stays as it is)
       if (again) detachRow()
       if (!idRef.current) idRef.current = newId()
-      const rowId = idRef.current, now = new Date().toISOString()
-      set({ published: { id: rowId, ...igx, permalink: igx.ig_permalink }, igLink: igx.ig_permalink || '' }); say('U postua në Instagram')
+      const rowId = idRef.current,
+        now = new Date().toISOString()
+      set({ published: { id: rowId, ...igx, permalink: igx.ig_permalink }, igLink: igx.ig_permalink || '' })
+      say('U postua në Instagram')
       // show it under "Të postuarat" right away; the saved row replaces it after refreshPosts()
-      let url = ''; try { url = thumb().toDataURL('image/jpeg', 0.75) } catch (e) { reportError(e, 'instagram.thumb') }
-      usePostsStore.getState().setPosts((list) => [{ ...(list.find((p) => p.id === rowId) || {}), ...metaNow('posted'), ...igx, id: rowId, url: url || list.find((p) => p.id === rowId)?.url, created_at: list.find((p) => p.id === rowId)?.created_at || now, updated_at: now }, ...list.filter((p) => p.id !== rowId)])
+      let url = ''
+      try {
+        url = thumb().toDataURL('image/jpeg', 0.75)
+      } catch (e) {
+        reportError(e, 'instagram.thumb')
+      }
+      usePostsStore
+        .getState()
+        .setPosts((list) => [
+          {
+            ...(list.find((p) => p.id === rowId) || {}),
+            ...metaNow('posted'),
+            ...igx,
+            id: rowId,
+            url: url || list.find((p) => p.id === rowId)?.url,
+            created_at: list.find((p) => p.id === rowId)?.created_at || now,
+            updated_at: now,
+          },
+          ...list.filter((p) => p.id !== rowId),
+        ])
       get().setIgFeed((f) => ({ ...f, loaded: false })) // reload the Instagram feed (merged by ig_media_id, no duplicate)
       const b = await new Promise((res) => c.toBlob(res, 'image/png'))
       await useDraftStore.getState().remember(b || undefined, igx)
-    } catch (e) { say('Postimi dështoi: ' + e.message) }
+    } catch (e) {
+      say('Postimi dështoi: ' + e.message)
+    }
     set({ igBusy: false })
   },
   // Planned post: the final JPEG is uploaded now; instagram-scheduler publishes it at `at` (ISO time)
@@ -77,33 +99,53 @@ export const useInstagramStore = create((set, get) => ({
     set({ igBusy: true })
     try {
       const jpg = await toBlob(await fullCanvas(), 'image/jpeg', 0.92)
-      clearTimeout(draftT.current); dirty.current = false
+      clearTimeout(draftT.current)
+      dirty.current = false
       const ok = await persist('scheduled', jpg, { scheduled_at: at, schedule_error: null })
       if (!ok) throw new Error('serveri nuk u arrit')
-      say('U planifikua për ' + fmtWhen(at)); refreshPosts()
+      say('U planifikua për ' + fmtWhen(at))
+      refreshPosts()
       return true
-    } catch (e) { say('Planifikimi dështoi: ' + e.message); return false }
-    finally { set({ igBusy: false }) }
+    } catch (e) {
+      say('Planifikimi dështoi: ' + e.message)
+      return false
+    } finally {
+      set({ igBusy: false })
+    }
   },
   reschedule: (p, at) => planAction(() => reschedulePost(p.id, at), 'Ora u ndryshua'),
   unschedule: (p) => planAction(() => cancelSchedule(user().id, p.id), 'Planifikimi u anulua – u kthye në draft'),
 
   loadIgFeed: async () => {
-    const { ig, setIgFeed } = get(), u = user()
+    const { ig, setIgFeed } = get(),
+      u = user()
     if (!u || !ig) return null
     const feedKey = ig.ig_user_id ? 'igfeed_' + ig.ig_user_id : ''
     setIgFeed((f) => ({ ...f, busy: true, error: '', code: '' }))
     try {
       // media ids of our posted rows, so the server can verify which ones were deleted on Instagram
-      const known = usePostsStore.getState().posts.filter((p) => postStatus(p) === 'posted' && p.ig_media_id).map((p) => String(p.ig_media_id))
+      const known = usePostsStore
+        .getState()
+        .posts.filter((p) => postStatus(p) === 'posted' && p.ig_media_id)
+        .map((p) => String(p.ig_media_id))
       const r = await listInstagramMedia(MAX_POSTED, known)
-      if (r.error) { setIgFeed((f) => ({ ...f, busy: false, loaded: true, error: r.error, code: r.code || 'instagram' })); return null }
+      if (r.error) {
+        setIgFeed((f) => ({ ...f, busy: false, loaded: true, error: r.error, code: r.code || 'instagram' }))
+        return null
+      }
       const media = r.media || []
       setIgFeed({ media, loaded: true, busy: false, error: '', code: '' })
       if (r.deleted?.length) usePostsStore.getState().markIgDeleted(r.deleted)
-      try { LS.set(feedKey, JSON.stringify(media)) } catch { /* silent on purpose: the feed cache is optional (localStorage quota) */ }
+      try {
+        LS.set(feedKey, JSON.stringify(media))
+      } catch {
+        /* silent on purpose: the feed cache is optional (localStorage quota) */
+      }
       return media
-    } catch (e) { setIgFeed((f) => ({ ...f, busy: false, loaded: true, error: e.message, code: 'network' })); return null }
+    } catch (e) {
+      setIgFeed((f) => ({ ...f, busy: false, loaded: true, error: e.message, code: 'network' }))
+      return null
+    }
   },
   refreshStats: async (manual = true, rows = getPostsView()) => {
     // statistics only for the MAX_POSTED most recent published posts
@@ -119,18 +161,31 @@ export const useInstagramStore = create((set, get) => ({
       set({ stats: { busy: false, needsReconnect: Boolean(r.needsReconnect), error: '' } })
       if (r.deleted?.length) usePostsStore.getState().markIgDeleted(r.deleted)
       if (manual) say(r.needsReconnect ? 'Lidhe sërish Instagramin për statistikat' : 'Statistikat u përditësuan')
-    } catch (e) { set({ stats: { busy: false, needsReconnect: false, error: 'Statistikat nuk u ngarkuan' } }); if (manual) say('Statistikat nuk u ngarkuan') }
+    } catch (e) {
+      set({ stats: { busy: false, needsReconnect: false, error: 'Statistikat nuk u ngarkuan' } })
+      if (manual) say('Statistikat nuk u ngarkuan')
+    }
   },
   // Refresh button: Instagram feed first (new media), then statistics for everything
   refreshInstagram: async () => {
-    const posts = usePostsStore.getState().posts, igStats = get().igStats, postsView = getPostsView()
+    const posts = usePostsStore.getState().posts,
+      igStats = get().igStats,
+      postsView = getPostsView()
     const media = await get().loadIgFeed()
     await get().refreshStats(true, media ? mergeIgFeed(posts, media, igStats) : postsView)
   },
 }))
 
 // reschedule / unschedule: run, tell the user, reload the list
-async function planAction(fn, msg) { try { await fn(); say(msg); refreshPosts() } catch (e) { say('Nuk u ruajt: ' + (e.message || e)) } }
+async function planAction(fn, msg) {
+  try {
+    await fn()
+    say(msg)
+    refreshPosts()
+  } catch (e) {
+    say('Nuk u ruajt: ' + (e.message || e))
+  }
+}
 
 // Merged list: our rows + what is on the Instagram account (memoised on its inputs, like the old useMemo)
 let view = { args: [], out: [] }
@@ -145,8 +200,11 @@ export function getPostsView() {
   return mergeView(usePostsStore.getState().posts, igFeed.media, igStats, user(), ig)
 }
 export function usePostsView() {
-  const posts = usePostsStore((s) => s.posts), media = useInstagramStore((s) => s.igFeed.media), stats = useInstagramStore((s) => s.igStats)
-  const u = useAuthStore((s) => s.user), ig = useInstagramStore((s) => s.ig)
+  const posts = usePostsStore((s) => s.posts),
+    media = useInstagramStore((s) => s.igFeed.media),
+    stats = useInstagramStore((s) => s.igStats)
+  const u = useAuthStore((s) => s.user),
+    ig = useInstagramStore((s) => s.ig)
   return useMemo(() => mergeView(posts, media, stats, u, ig), [posts, media, stats, u, ig])
 }
 export const selectStatsNeedReconnect = (s) => Boolean(s.ig) && (s.stats.needsReconnect || !hasInsightsScope(s.ig))
@@ -160,21 +218,46 @@ export function initInstagramSync() {
   const S = () => useInstagramStore.getState()
   statsAuto = false
   const loadAccount = () => {
-    if (!user()) { set({ igLoading: false }); return }
+    if (!user()) {
+      set({ igLoading: false })
+      return
+    }
     set({ igLoading: true })
     if (/[?&]code=/.test(location.search)) set({ igConnecting: true })
-    finishInstagramLogin().then((r) => { if (r) say(r.missingInsights ? `Instagrami u lidh (@${r.username}), por pa lejen për statistikat – shtoje te Meta dhe lidhe sërish` : 'Instagrami u lidh: @' + r.username) }).catch((e) => say('Lidhja e Instagramit dështoi: ' + e.message)).finally(() => { set({ igConnecting: false }); getInstagramAccount().then((ig) => set({ ig })).catch(() => {}).finally(() => set({ igLoading: false })) })
+    finishInstagramLogin()
+      .then((r) => {
+        if (r) say(r.missingInsights ? `Instagrami u lidh (@${r.username}), por pa lejen për statistikat – shtoje te Meta dhe lidhe sërish` : 'Instagrami u lidh: @' + r.username)
+      })
+      .catch((e) => say('Lidhja e Instagramit dështoi: ' + e.message))
+      .finally(() => {
+        set({ igConnecting: false })
+        getInstagramAccount()
+          .then((ig) => set({ ig }))
+          .catch(() => {})
+          .finally(() => set({ igLoading: false }))
+      })
   }
   const set = (p) => useInstagramStore.setState(p)
   const feedKeyOf = (ig) => (ig?.ig_user_id ? 'igfeed_' + ig.ig_user_id : '')
   const resetFeed = () => {
     set({ igStats: {} })
     const key = feedKeyOf(S().ig)
-    if (!key) { set({ igFeed: EMPTY_FEED }); return }
-    let media = []; try { media = JSON.parse(LS.get(key, '[]')) } catch { /* silent on purpose: a corrupt cache just means an empty one */ }
+    if (!key) {
+      set({ igFeed: EMPTY_FEED })
+      return
+    }
+    let media = []
+    try {
+      media = JSON.parse(LS.get(key, '[]'))
+    } catch {
+      /* silent on purpose: a corrupt cache just means an empty one */
+    }
     set({ igFeed: { ...EMPTY_FEED, media } })
   }
-  const maybeLoadFeed = () => { const { igFeed, ig } = S(); if (user() && ig && !usePostsStore.getState().postsBusy && !igFeed.loaded && !igFeed.busy) S().loadIgFeed() }
+  const maybeLoadFeed = () => {
+    const { igFeed, ig } = S()
+    if (user() && ig && !usePostsStore.getState().postsBusy && !igFeed.loaded && !igFeed.busy) S().loadIgFeed()
+  }
   const maybeAutoStats = () => {
     const { ig, igFeed } = S()
     if (statsAuto || !user() || !ig || usePostsStore.getState().postsBusy || !igFeed.loaded) return
@@ -183,16 +266,32 @@ export function initInstagramSync() {
     statsAuto = true
     if (pub.some((p) => !p.ig_stats?.fetched_at || Date.now() - Date.parse(p.ig_stats.fetched_at) > 6 * 36e5)) S().refreshStats(false)
   }
-  const react = () => { maybeLoadFeed(); maybeAutoStats() }
+  const react = () => {
+    maybeLoadFeed()
+    maybeAutoStats()
+  }
 
-  loadAccount(); resetFeed(); react()
-  const offA = useAuthStore.subscribe((s, p) => { if (s.user !== p.user) { loadAccount(); react() } })
+  loadAccount()
+  resetFeed()
+  react()
+  const offA = useAuthStore.subscribe((s, p) => {
+    if (s.user !== p.user) {
+      loadAccount()
+      react()
+    }
+  })
   const offI = useInstagramStore.subscribe((s, p) => {
     if (feedKeyOf(s.ig) !== feedKeyOf(p.ig)) resetFeed()
     if (s.ig !== p.ig || s.igFeed.loaded !== p.igFeed.loaded || s.igFeed.media !== p.igFeed.media || s.igStats !== p.igStats) react()
   })
-  const offP = usePostsStore.subscribe((s, p) => { if (s.posts !== p.posts || s.postsBusy !== p.postsBusy) react() })
-  return () => { offA(); offI(); offP() }
+  const offP = usePostsStore.subscribe((s, p) => {
+    if (s.posts !== p.posts || s.postsBusy !== p.postsBusy) react()
+  })
+  return () => {
+    offA()
+    offI()
+    offP()
+  }
 }
 
 export const resetInstagramStore = () => useInstagramStore.setState({ ...useInstagramStore.getInitialState(), igLoading: Boolean(user()) }, true)

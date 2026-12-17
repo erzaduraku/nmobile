@@ -2,7 +2,18 @@ import { describe, it, expect } from 'vitest'
 import { mergeIgFeed, igRowId } from './igFeed.js'
 import { adCandidates, pickPromote } from './promote.js'
 
-const media = (id, over = {}) => ({ id, timestamp: '2026-05-01T10:00:00Z', permalink: `https://instagram.com/p/${id}`, media_type: 'IMAGE', media_product_type: 'FEED', media_url: `img-${id}`, caption: `caption ${id}`, like_count: 5, comments_count: 1, ...over })
+const media = (id, over = {}) => ({
+  id,
+  timestamp: '2026-05-01T10:00:00Z',
+  permalink: `https://instagram.com/p/${id}`,
+  media_type: 'IMAGE',
+  media_product_type: 'FEED',
+  media_url: `img-${id}`,
+  caption: `caption ${id}`,
+  like_count: 5,
+  comments_count: 1,
+  ...over,
+})
 
 describe('igRowId', () => {
   it('prefixes the media id', () => {
@@ -54,7 +65,10 @@ describe('matched rows', () => {
   it('a matched STORY keeps its media_product_type and is not a feed candidate', () => {
     const NOW = Date.parse('2026-06-10T12:00:00Z')
     const posts = [app, { id: 8, status: 'posted', ig_media_id: 'm2', created_at: '2026-06-10T11:00:00Z' }]
-    const rows = mergeIgFeed(posts, [media('m1', { timestamp: '2026-06-08T10:00:00Z' }), media('m2', { timestamp: '2026-06-08T10:00:00Z', media_product_type: 'STORY' })], { m1: { reach: 300, likes: 9 }, m2: { reach: 300, likes: 50 } })
+    const rows = mergeIgFeed(posts, [media('m1', { timestamp: '2026-06-08T10:00:00Z' }), media('m2', { timestamp: '2026-06-08T10:00:00Z', media_product_type: 'STORY' })], {
+      m1: { reach: 300, likes: 9 },
+      m2: { reach: 300, likes: 50 },
+    })
     expect(rows.find((r) => r.id === 8).ig_stats.media_product_type).toBe('STORY')
     const { candidates } = adCandidates(rows, NOW)
     expect(candidates.map((c) => c.id)).toEqual([7])
@@ -88,17 +102,24 @@ describe('Instagram-only rows', () => {
   it('become read-only rows with id ig:<id>', () => {
     const [row] = mergeIgFeed([], [media('m9', { caption: '\n  First line\nsecond' })])
     expect(row).toMatchObject({
-      id: 'ig:m9', igOnly: true, status: 'posted', ig_media_id: 'm9', ig_permalink: 'https://instagram.com/p/m9',
-      url: 'img-m9', model: 'First line', caption: '\n  First line\nsecond', created_at: '2026-05-01T10:00:00Z', updated_at: '2026-05-01T10:00:00Z',
+      id: 'ig:m9',
+      igOnly: true,
+      status: 'posted',
+      ig_media_id: 'm9',
+      ig_permalink: 'https://instagram.com/p/m9',
+      url: 'img-m9',
+      model: 'First line',
+      caption: '\n  First line\nsecond',
+      created_at: '2026-05-01T10:00:00Z',
+      updated_at: '2026-05-01T10:00:00Z',
     })
     expect(row.ig_stats).toMatchObject({ likes: 5, comments: 1 })
   })
   it('use the thumbnail for reels and videos', () => {
-    const out = mergeIgFeed([], [
-      media('r', { media_product_type: 'REELS', thumbnail_url: 'thumb-r' }),
-      media('v', { media_type: 'VIDEO', thumbnail_url: 'thumb-v' }),
-      media('i', { thumbnail_url: 'thumb-i' }),
-    ])
+    const out = mergeIgFeed(
+      [],
+      [media('r', { media_product_type: 'REELS', thumbnail_url: 'thumb-r' }), media('v', { media_type: 'VIDEO', thumbnail_url: 'thumb-v' }), media('i', { thumbnail_url: 'thumb-i' })]
+    )
     const by = Object.fromEntries(out.map((r) => [r.ig_media_id, r.url]))
     expect(by).toEqual({ r: 'thumb-r', v: 'thumb-v', i: 'img-i' })
   })

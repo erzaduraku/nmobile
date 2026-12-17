@@ -23,14 +23,14 @@ Aplikacioni ka hyrje me email + fjalëkalim (Hyr / Regjistrohu / Harrova fjalëk
 
 1. Krijo një projekt falas në https://supabase.com.
 2. Te **SQL Editor → New query**, ngjit krejt përmbajtjen e `supabase/schema.sql` dhe shtyp **Run**. Krijohet tabela `shop_settings` me RLS (secili përdorues sheh vetëm të dhënat e veta) dhe bucket-i opsional `logos`.
-3. Te **Project Settings → API** kopjo *Project URL* dhe kodin *anon public*.
+3. Te **Project Settings → API** kopjo _Project URL_ dhe kodin _anon public_.
 4. Kopjo `.env.example` si `.env.local` dhe plotësoji:
    ```
    VITE_SUPABASE_URL=https://xxxx.supabase.co
    VITE_SUPABASE_ANON_KEY=eyJ...
    ```
-5. Te **Authentication → URL Configuration** vendos *Site URL* adresën e aplikacionit (p.sh. `http://localhost:5173` ose linkun e Vercel), që linqet e emailit (konfirmimi, fjalëkalimi i ri) të kthehen te aplikacioni.
-6. Rinise `npm run dev`. Në Vercel/Netlify shto të njëjtat dy variabla te *Environment Variables*.
+5. Te **Authentication → URL Configuration** vendos _Site URL_ adresën e aplikacionit (p.sh. `http://localhost:5173` ose linkun e Vercel), që linqet e emailit (konfirmimi, fjalëkalimi i ri) të kthehen te aplikacioni.
+6. Rinise `npm run dev`. Në Vercel/Netlify shto të njëjtat dy variabla te _Environment Variables_.
 
 **Migrimet e databazës:** ndryshimet e reja janë në `supabase/migrations/` (shiko `supabase/migrations/README.md`). `001_initial.sql` është kopje e `schema.sql` (tashmë i ekzekutuar) – ekzekuto me radhë vetëm skedarët e rinj, p.sh. `002_posts.sql`.
 
@@ -42,8 +42,8 @@ PWA instalohet vetëm përmes **HTTPS** (ose localhost).
 
 1. **Rekomandohet:** publikoje falas në **Vercel** ose **Netlify** (lidh repon nga GitHub, ose tërhiq folderin `dist/` te app.netlify.com/drop). Merr një link `https://...`.
 2. Hape linkun në telefon:
-   - **Android (Chrome):** menyja ⋮ → *Shto në ekranin kryesor / Instalo aplikacionin*.
-   - **iPhone (Safari):** butoni Shpërnda → *Shto në ekranin bazë*.
+   - **Android (Chrome):** menyja ⋮ → _Shto në ekranin kryesor / Instalo aplikacionin_.
+   - **iPhone (Safari):** butoni Shpërnda → _Shto në ekranin bazë_.
 3. Për provë në të njëjtin rrjet Wi‑Fi: `npm run dev` dhe hap në telefon adresën `http://IP-e-kompjuterit:5173` (funksionon, por pa instalim PWA dhe pa “Posto në Instagram”, sepse këto kërkojnë HTTPS).
 
 ## Përdorimi
@@ -63,6 +63,7 @@ Detajet: modeli (shkronjat rregullohen vetë, p.sh. “iphone 18 pro” → “i
 - Nëse shfletuesi nuk e mbështet ndarjen e fotove, fotoja shkarkohet dhe caption-i kopjohet.
 
 ## Drafte dhe fushat e reja
-- Te **Detajet**: Specifikat si fusha të veçanta (RAM, Memoria, Kamera, Bateria, Ekrani – zgjidh ose shkruaj; në foto dalin deri në 4 me ikonë). *Kodi i modelit* (p.sh. A3717), *Versioni / Rajoni* (CE me flamurin e BE-së, US, LL/A, JP, Global ose tekst tjetër) dhe *No Active*. Dalin në foto dhe në caption.
+
+- Te **Detajet**: Specifikat si fusha të veçanta (RAM, Memoria, Kamera, Bateria, Ekrani – zgjidh ose shkruaj; në foto dalin deri në 4 me ikonë). _Kodi i modelit_ (p.sh. A3717), _Versioni / Rajoni_ (CE me flamurin e BE-së, US, LL/A, JP, Global ose tekst tjetër) dhe _No Active_. Dalin në foto dhe në caption.
 - Puna ruhet vetë si **draft** (ose me “Ruaj si draft”). Te **Postimet**: Të gjitha / Draftet / Të postuara. Kur shkarkon ose poston, drafti bëhet “Postuar”.
 - Në Supabase ekzekuto me radhë `supabase/migrations/002_posts.sql`, `003_instagram.sql`, `004_drafts.sql`, `005_extra_fields.sql` (SQL Editor).

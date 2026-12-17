@@ -54,11 +54,11 @@ export default defineConfig({
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
-        ]
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
       },
       // the AI background-removal runtime (onnxruntime) and the Sentry chunk (both lazy-loaded) are not precached
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'], globIgnores: ['**/ort*', '**/*.wasm', '**/sentry*'] }
-    })
-  ]
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'], globIgnores: ['**/ort*', '**/*.wasm', '**/sentry*'] },
+    }),
+  ],
 })

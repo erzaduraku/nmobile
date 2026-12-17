@@ -2,8 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { parts, addDays, isoAt, okAt, dayOk, pad, cap, WD, WD_SHORT, MONTHS, QUICK_TIMES } from './scheduleCalendar.js'
 
 describe('scheduleCalendar', () => {
-  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-06-10T10:00:00Z')) }) // 12:00 in Budapest
-  afterEach(() => { vi.useRealTimers() })
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-06-10T10:00:00Z'))
+  }) // 12:00 in Budapest
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
   it('lists have the right sizes', () => {
     expect(WD).toHaveLength(7)

@@ -27,32 +27,58 @@ export default function AppShell() {
   // back from the Instagram login (?code or ?error): open Settings, where the connection result is shown
   const [screen, setScreen] = useState(() => (/[?&](code|error)=/.test(location.search) ? 'settings' : 'home'))
   // Back button: history depth = home 0, Postimet/Cilësime 1, editor 1 + step index; Back goes up one level
-  const stepIdx = useDesignStore((s) => Math.max(0, TABS.findIndex((t) => t.id === s.tab)))
+  const stepIdx = useDesignStore((s) =>
+    Math.max(
+      0,
+      TABS.findIndex((t) => t.id === s.tab)
+    )
+  )
   useHistoryNav(screen === 'editor' ? 1 + stepIdx : screen === 'home' ? 0 : 1, (d) => {
     if (d < 1) setScreen('home')
     else if (screen === 'editor') useDesignStore.getState().setTab(TABS[Math.min(d, TABS.length) - 1].id)
   })
   const logoUrl = useSettingsStore((s) => s.logoUrl)
   // Photos are loaded before the editor opens, so it never shows a half-restored draft
-  const reuse = async (p) => { await useDraftStore.getState().reuse(p); setScreen('editor') }
-  useEffect(() => { if (screen !== 'editor') refreshPosts() }, [screen])
+  const reuse = async (p) => {
+    await useDraftStore.getState().reuse(p)
+    setScreen('editor')
+  }
+  useEffect(() => {
+    if (screen !== 'editor') refreshPosts()
+  }, [screen])
 
   const [photoBusy, setPhotoBusy] = useState(false)
   const startNew = async (e) => {
     setPhotoBusy(true)
-    try { useDraftStore.getState().newPost(); await usePhotoStore.getState().onPhoto(e); setScreen('editor') } finally { setPhotoBusy(false) }
+    try {
+      useDraftStore.getState().newPost()
+      await usePhotoStore.getState().onPhoto(e)
+      setScreen('editor')
+    } finally {
+      setPhotoBusy(false)
+    }
   }
 
   if (screen === 'editor') return <EditorScreen onHome={() => setScreen('home')} />
 
   return (
     <div className="min-h-full max-w-lg mx-auto flex flex-col pb-24">
-      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-neutral-100 px-4 py-3 flex justify-center"><Logo size={32} custom={logoUrl} /></header>
+      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-neutral-100 px-4 py-3 flex justify-center">
+        <Logo size={32} custom={logoUrl} />
+      </header>
       <main className="flex-1 p-4">
         {screen === 'home' && <HomePage onPhoto={startNew} openPosts={() => setScreen('posts')} openEditor={() => setScreen('editor')} openSettings={() => setScreen('settings')} />}
         <Suspense fallback={<Spinner />}>
-          {screen === 'posts' && <ErrorBoundary name="posts"><PostsPage reuse={reuse} /></ErrorBoundary>}
-          {screen === 'settings' && <ErrorBoundary name="settings"><SettingsPage /></ErrorBoundary>}
+          {screen === 'posts' && (
+            <ErrorBoundary name="posts">
+              <PostsPage reuse={reuse} />
+            </ErrorBoundary>
+          )}
+          {screen === 'settings' && (
+            <ErrorBoundary name="settings">
+              <SettingsPage />
+            </ErrorBoundary>
+          )}
         </Suspense>
       </main>
       <BottomNav screen={screen} onChange={setScreen} />

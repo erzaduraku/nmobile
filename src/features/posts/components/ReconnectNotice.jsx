@@ -9,7 +9,9 @@ export default function ReconnectNotice({ title, text }) {
       <div className="flex-1 min-w-0">
         <div className="text-sm font-bold">{title}</div>
         <p className="text-xs text-neutral-600 mt-0.5">{text}</p>
-        <button onClick={startInstagramLogin} className="mt-2 rounded-xl bg-brand text-white text-xs font-bold px-3 py-1.5 flex items-center gap-1"><Link2 size={14} /> Lidhe sërish</button>
+        <button onClick={startInstagramLogin} className="mt-2 rounded-xl bg-brand text-white text-xs font-bold px-3 py-1.5 flex items-center gap-1">
+          <Link2 size={14} /> Lidhe sërish
+        </button>
       </div>
     </div>
   )

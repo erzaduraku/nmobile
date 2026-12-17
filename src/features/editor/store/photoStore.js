@@ -33,40 +33,79 @@ export const usePhotoStore = create((set, get) => ({
   // the Photo step then shows the result with "Hiq sfondin" / "Rikthe origjinalin" (and the AI for busy backgrounds).
   applyPhoto: async (blob, orig) => {
     const im = await blobToImg(blob)
-    let io = null; if (orig) { try { io = await blobToImg(orig) } catch (e) { reportError(e, 'photo.original') } }
-    photoRef.current = { blob, orig: orig || null, dirty: true }; set({ img: im, imgOrig: io })
+    let io = null
+    if (orig) {
+      try {
+        io = await blobToImg(orig)
+      } catch (e) {
+        reportError(e, 'photo.original')
+      }
+    }
+    photoRef.current = { blob, orig: orig || null, dirty: true }
+    set({ img: im, imgOrig: io })
   },
   onPhoto: async (e) => {
     const { setBg, applyPhoto, setPhotoMissing } = get()
-    const f = e.target.files?.[0]; if (!f) return
+    const f = e.target.files?.[0]
+    if (!f) return
     e.target.value = ''
     try {
       const b = await prepPhoto(f)
       setBg({ removed: false, smooth: false, busy: 'flood', progress: 0 })
-      let cut = null, a = { smooth: false, alpha: false }
-      try { a = await canFlood(b); if (a.smooth) cut = await floodRemove(b) } catch (err) { console.error(err) }
+      let cut = null,
+        a = { smooth: false, alpha: false }
+      try {
+        a = await canFlood(b)
+        if (a.smooth) cut = await floodRemove(b)
+      } catch (err) {
+        console.error(err)
+      }
       await applyPhoto(cut || b, cut ? b : null)
-      useInstagramStore.getState().setPublished(null); useInstagramStore.getState().setIgLink('')
+      useInstagramStore.getState().setPublished(null)
+      useInstagramStore.getState().setIgLink('')
       setBg({ removed: Boolean(cut) || a.alpha, smooth: a.smooth, busy: '', progress: 0 })
-      useDesignStore.getState().setTab('foto'); setPhotoMissing(false)
+      useDesignStore.getState().setTab('foto')
+      setPhotoMissing(false)
       if (cut) say('Sfondi u hoq automatikisht')
-    } catch { setBg((s) => ({ ...s, busy: '' })); say('Fotoja nuk u lexua – provo një tjetër') }
+    } catch {
+      setBg((s) => ({ ...s, busy: '' }))
+      say('Fotoja nuk u lexua – provo një tjetër')
+    }
   },
   // on = remove the background (fast flood fill, or the AI for busy backgrounds / when ai = true); off = original
   setBgRemoved: async (on, ai = false) => {
     const { setBg, applyPhoto } = get()
-    const cur = photoRef.current; if (!cur.blob || get().bg.busy) return
-    if (!on) { if (cur.orig) { await applyPhoto(cur.orig, null); setBg((s) => ({ ...s, removed: false })) } return }
+    const cur = photoRef.current
+    if (!cur.blob || get().bg.busy) return
+    if (!on) {
+      if (cur.orig) {
+        await applyPhoto(cur.orig, null)
+        setBg((s) => ({ ...s, removed: false }))
+      }
+      return
+    }
     const src = cur.orig || cur.blob
     setBg((s) => ({ ...s, busy: ai ? 'ai' : 'flood', progress: 0 }))
     try {
       let out = null
       if (!ai) out = await floodRemove(src, { force: true })
-      if (!out) { ai = true; setBg((s) => ({ ...s, busy: 'ai' })); out = await aiRemove(src, (v) => setBg((s) => ({ ...s, progress: v }))) }
-      await applyPhoto(out, src); setBg((s) => ({ ...s, removed: true, busy: '' }))
+      if (!out) {
+        ai = true
+        setBg((s) => ({ ...s, busy: 'ai' }))
+        out = await aiRemove(src, (v) => setBg((s) => ({ ...s, progress: v })))
+      }
+      await applyPhoto(out, src)
+      setBg((s) => ({ ...s, removed: true, busy: '' }))
       say(ai ? 'Sfondi u hoq (AI)' : 'Sfondi u hoq')
-    } catch (err) { console.error(err); setBg((s) => ({ ...s, busy: '' })); say('Heqja e sfondit dështoi – provo përsëri') }
+    } catch (err) {
+      console.error(err)
+      setBg((s) => ({ ...s, busy: '' }))
+      say('Heqja e sfondit dështoi – provo përsëri')
+    }
   },
 }))
 
-export const resetPhotoStore = () => { photoRef.current = { blob: null, orig: null, dirty: false }; usePhotoStore.setState(usePhotoStore.getInitialState(), true) }
+export const resetPhotoStore = () => {
+  photoRef.current = { blob: null, orig: null, dirty: false }
+  usePhotoStore.setState(usePhotoStore.getInitialState(), true)
+}

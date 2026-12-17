@@ -5,8 +5,14 @@ export default function PostCanvas({ tpl, type, theme, data, scale = 0.3, classN
   const ref = useRef(null)
   const [drawn, setDrawn] = useState(false)
   useEffect(() => {
-    if (!ready || !ref.current) { setDrawn(false); return }
-    const id = requestAnimationFrame(() => { renderTo(ref.current, tpl, type, theme, data, scale); setDrawn(true) })
+    if (!ready || !ref.current) {
+      setDrawn(false)
+      return
+    }
+    const id = requestAnimationFrame(() => {
+      renderTo(ref.current, tpl, type, theme, data, scale)
+      setDrawn(true)
+    })
     return () => cancelAnimationFrame(id)
   }, [tpl, type, theme, data, scale, ready])
   return (

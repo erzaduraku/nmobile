@@ -55,8 +55,7 @@ describe('normField', () => {
 
 describe('composeSpec', () => {
   it('joins fields in fixed order', () => {
-    expect(composeSpec({ ram: '12', storage: '256', camera: '50', battery: '5000', screen: '6.9', extra: '5G' }))
-      .toBe('12GB RAM | 256GB | 50MP | 5000mAh | 6.9" | 5G')
+    expect(composeSpec({ ram: '12', storage: '256', camera: '50', battery: '5000', screen: '6.9', extra: '5G' })).toBe('12GB RAM | 256GB | 50MP | 5000mAh | 6.9" | 5G')
   })
   it('skips empty fields', () => {
     expect(composeSpec({ ram: '8', screen: '6.1' })).toBe('8GB RAM | 6.1"')

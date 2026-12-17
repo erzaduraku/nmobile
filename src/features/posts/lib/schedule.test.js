@@ -4,8 +4,13 @@ import { TZ, MIN_AHEAD_MIN, toLocalInput, fromLocalInput, earliest, fmtWhen } fr
 const utc = (s) => Date.parse(s)
 
 describe('schedule (Europe/Budapest)', () => {
-  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-06-10T10:00:00Z')) })
-  afterEach(() => { vi.useRealTimers() })
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-06-10T10:00:00Z'))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
   it('constants', () => {
     expect(TZ).toBe('Europe/Budapest')

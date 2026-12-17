@@ -51,15 +51,39 @@ export function templateFields(tplId, type = 'post') {
 
 export function renderTo(canvas, tplId, type, theme, data, scale = 1) {
   const { w, h } = SIZES[type]
-  canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale)
+  canvas.width = Math.round(w * scale)
+  canvas.height = Math.round(h * scale)
   const ctx = canvas.getContext('2d')
-  ctx.setTransform(scale, 0, 0, scale, 0, 0); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'
+  ctx.setTransform(scale, 0, 0, scale, 0, 0)
+  ctx.textBaseline = 'alphabetic'
+  ctx.textAlign = 'left'
   const tpl = TEMPLATES.find((x) => x.id === tplId) || TEMPLATES[0]
   const d = { ...data, model: smartCase(data.model), offer: normOffer(data.offer), spec: normSpec(data.spec) }
-  ctx.save(); tpl.draw(ctx, w, h, d, theme); ctx.restore()
+  ctx.save()
+  tpl.draw(ctx, w, h, d, theme)
+  ctx.restore()
 }
 
 export async function fontsReady() {
-  const list = ['400 20px "Montserrat"', '600 20px "Montserrat"', '700 20px "Montserrat"', '800 20px "Montserrat"', '900 20px "Montserrat"', '700 20px "Playfair Display"', 'italic 700 20px "Playfair Display"', '400 20px "Bebas Neue"', 'italic 800 20px "Barlow Condensed"', 'italic 700 20px "Barlow Condensed"', '600 20px "Barlow Condensed"', '500 20px "Inter"', '600 20px "Inter"']
-  try { await Promise.all(list.map((f) => document.fonts.load(f, 'ABCëç€0'))); await document.fonts.ready } catch (e) { reportError(e, 'templates.fonts') }
+  const list = [
+    '400 20px "Montserrat"',
+    '600 20px "Montserrat"',
+    '700 20px "Montserrat"',
+    '800 20px "Montserrat"',
+    '900 20px "Montserrat"',
+    '700 20px "Playfair Display"',
+    'italic 700 20px "Playfair Display"',
+    '400 20px "Bebas Neue"',
+    'italic 800 20px "Barlow Condensed"',
+    'italic 700 20px "Barlow Condensed"',
+    '600 20px "Barlow Condensed"',
+    '500 20px "Inter"',
+    '600 20px "Inter"',
+  ]
+  try {
+    await Promise.all(list.map((f) => document.fonts.load(f, 'ABCëç€0')))
+    await document.fonts.ready
+  } catch (e) {
+    reportError(e, 'templates.fonts')
+  }
 }

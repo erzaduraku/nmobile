@@ -15,7 +15,13 @@ export function initStores() {
   migrateLegacyPhotos()
   return () => {
     offs.forEach((off) => off())
-    resetDraftStore(); resetInstagramStore(); resetPostsStore(); resetSettingsStore(); resetCaptionStore(); resetPhotoStore(); resetDesignStore()
+    resetDraftStore()
+    resetInstagramStore()
+    resetPostsStore()
+    resetSettingsStore()
+    resetCaptionStore()
+    resetPhotoStore()
+    resetDesignStore()
     useToastStore.setState(useToastStore.getInitialState(), true)
   }
 }

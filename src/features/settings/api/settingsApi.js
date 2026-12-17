@@ -11,4 +11,3 @@ export async function saveSettings(uid, s) {
   const { error } = await supabase.from('shop_settings').upsert({ user_id: uid, ...s, updated_at: new Date().toISOString() })
   if (error) throw error
 }
-

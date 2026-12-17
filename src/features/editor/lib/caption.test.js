@@ -2,7 +2,11 @@ import { describe, it, expect } from 'vitest'
 import { makeCaption, countTags, CAPTION_STYLES, HASHTAG_SETS, DEFAULT_CAPTION_OPTS, IG_MAX_CHARS, IG_MAX_TAGS } from './caption.js'
 
 const phone = {
-  model: 'iPhone 16 Pro', price: '899', oldPrice: '1000', offer: '10%', condition: 'I ri në pako',
+  model: 'iPhone 16 Pro',
+  price: '899',
+  oldPrice: '1000',
+  offer: '10%',
+  condition: 'I ri në pako',
   specF: { ram: '8', storage: '256', camera: '48', battery: '4000', screen: '6.3', extra: '5G' },
   colors: [{ name: 'Titan' }, { name: 'Zi', delta: '+20€' }],
   contact: { phone: '044 111 222', whatsapp: '044 111 222', address: 'Prizren' },
