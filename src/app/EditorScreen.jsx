@@ -1,3 +1,7 @@
+import { useShallow } from 'zustand/react/shallow'
+import { useDesignStore, useTheme, useRenderData, usePreview } from '@/features/editor/store/designStore.js'
+import { usePhotoStore } from '@/features/editor/store/photoStore.js'
+import { makeBlob } from '@/features/editor/lib/exportActions.js'
 import { lazy, Suspense, useState } from 'react'
 import EditorHeader from '@/components/layout/EditorHeader.jsx'
 import PreviewBar from '@/components/layout/PreviewBar.jsx'
@@ -17,8 +21,9 @@ const PublishStep = lazy(() => import('@/features/editor/steps/PublishStep.jsx')
 const STEP_VIEW = { foto: PhotoStep, template: TemplateStep, tema: ThemeStep, detajet: DetailsStep, posto: PublishStep }
 
 // Editor layout: step header with back + progress, live preview, the current step, sticky "Vazhdo" action.
-export default function EditorScreen({ ed, onHome }) {
-  const { tab, setTab, img, type, tpl, th, data, ready, preview, toast, makeBlob } = ed
+export default function EditorScreen({ onHome }) {
+  const { tab, setTab, type, tpl, ready } = useDesignStore(useShallow((s) => ({ tab: s.tab, setTab: s.setTab, type: s.type, tpl: s.tpl, ready: s.ready })))
+  const img = usePhotoStore((s) => s.img), th = useTheme(), data = useRenderData(), preview = usePreview()
   const [zoom, setZoom] = useState(null) // { src } kur pamja e madhe është hapur; src null = duke u gatuar
   const i = STEPS.findIndex((s) => s.id === tab), next = STEPS[i + 1]
   // Pamja e madhe: render në madhësi të plotë (1080×1350 / 1080×1920) që teksti të jetë i qartë.
@@ -36,10 +41,10 @@ export default function EditorScreen({ ed, onHome }) {
     <div className="min-h-full max-w-lg mx-auto flex flex-col">
       <EditorHeader steps={STEPS} index={i} enabled={img} onBack={back} onClose={onHome} onStep={setTab} />
       {preview && <PreviewBar tpl={tpl} type={type} th={th} data={data} ready={ready} onZoom={openZoom} />}
-      <main className="flex-1 p-4 pb-28"><Suspense fallback={<Spinner />}><View ed={ed} /></Suspense></main>
+      <main className="flex-1 p-4 pb-28"><Suspense fallback={<Spinner />}><View /></Suspense></main>
       {next && img && <StickyAction label={`Vazhdo: ${next.name}`} onClick={() => setTab(next.id)} />}
       {zoom && <ImageLightbox src={zoom.src} alt="Pamja e postimit" onClose={closeZoom} />}
-      <Toast message={toast} />
+      <Toast />
     </div>
   )
 }

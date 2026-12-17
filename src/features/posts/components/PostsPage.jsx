@@ -1,3 +1,7 @@
+import { usePostsStore } from '@/features/posts/store/postsStore.js'
+import { useDraftStore } from '@/features/drafts/store/draftStore.js'
+import { useInstagramStore, usePostsView, selectStatsNeedReconnect, igUrlFor } from '@/features/instagram/store/instagramStore.js'
+import { useAuthStore } from '@/features/auth/store/authStore.js'
 import { useMemo, useState } from 'react'
 import { PenLine, Loader2, History, Trash2, ExternalLink, Maximize2, Download, RefreshCw, Megaphone, AlertTriangle, Link2, CalendarClock, XCircle } from 'lucide-react'
 import { pickPromote } from '../lib/promote.js'
@@ -15,8 +19,11 @@ const SEG = [['all', 'Të gjitha'], ['draft', 'Draftet'], ['scheduled', 'Të pla
 const KIND = (p) => (p.ig?.media_product_type === 'STORY' ? 'Story' : p.ig?.media_product_type === 'REELS' || p.ig?.media_type === 'VIDEO' ? 'Reel' : p.ig?.media_type === 'CAROUSEL_ALBUM' ? 'Album' : 'Postim')
 const BADGE = { draft: ['Draft', 'bg-amber-400 text-neutral-900'], posted: ['Postuar', 'bg-green-600 text-white'], exported: ['Shkarkuar', 'bg-white/90 text-neutral-800'], scheduled: ['Planifikuar', 'bg-neutral-900 text-white'], publishing: ['Duke u postuar', 'bg-neutral-900 text-white'], failed: ['Dështoi', 'bg-red-600 text-white'] }
 
-export default function PostsPage({ ed }) {
-  const { postsView: posts, postsBusy, removePost, reuse, user, igUrlFor, opening, ig, stats, statsNeedReconnect, igFeed, refreshInstagram, reschedule, unschedule } = ed
+export default function PostsPage({ reuse }) {
+  const posts = usePostsView(), postsBusy = usePostsStore((s) => s.postsBusy), user = useAuthStore((s) => s.user)
+  const removePost = useDraftStore((s) => s.removePost), opening = useDraftStore((s) => s.opening)
+  const ig = useInstagramStore((s) => s.ig), stats = useInstagramStore((s) => s.stats), igFeed = useInstagramStore((s) => s.igFeed), statsNeedReconnect = useInstagramStore(selectStatsNeedReconnect)
+  const refreshInstagram = useInstagramStore((s) => s.refreshInstagram), reschedule = useInstagramStore((s) => s.reschedule), unschedule = useInstagramStore((s) => s.unschedule)
   const [f, setF] = useState('all')
   const [del, setDel] = useState(null) // postimi që po fshihet (dritarja e konfirmimit)
   const [zoom, setZoom] = useState(null) // url e fotos së hapur të madhe

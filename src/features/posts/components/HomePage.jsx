@@ -1,8 +1,13 @@
+import { usePostsStore } from '@/features/posts/store/postsStore.js'
+import { usePhotoStore } from '@/features/editor/store/photoStore.js'
+import { useInstagramStore } from '@/features/instagram/store/instagramStore.js'
+import { useAuthStore } from '@/features/auth/store/authStore.js'
 import { Plus, History, ChevronRight, Zap } from 'lucide-react'
 
 // Home: one big primary action + recent posts.
-export default function HomePage({ ed, onPhoto, openPosts, openEditor, openSettings }) {
-  const { posts, postsBusy, img, ig, user } = ed
+export default function HomePage({ onPhoto, openPosts, openEditor, openSettings }) {
+  const posts = usePostsStore((s) => s.posts), postsBusy = usePostsStore((s) => s.postsBusy), img = usePhotoStore((s) => s.img)
+  const ig = useInstagramStore((s) => s.ig), user = useAuthStore((s) => s.user)
   return (
     <div className="space-y-6">
       <div>

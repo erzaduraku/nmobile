@@ -7,7 +7,7 @@ src/
   styles/index.css         Tailwind layers + global styles
   app/
     App.jsx                auth gate (splash -> config notice | login | app)
-    AppShell.jsx           home / posts / settings screens + bottom nav (calls useEditor)
+    AppShell.jsx           home / posts / settings screens + bottom nav (calls initStores)
     EditorScreen.jsx       editor steps layout (header, preview, step, sticky action)
     navigation.js          editor steps (TABS) and bottom nav (NAV)
   components/
@@ -19,9 +19,14 @@ src/
     editor/
       steps/               PhotoStep, TemplateStep, ThemeStep, DetailsStep, PublishStep
       components/          Chips
-      hooks/               useEditor (composes the hooks below, returns the single `ed` object),
-                           useSettings, usePhoto, useDraft, useCaption, usePosts, useInstagram
-      lib/                 caption.js, aiCaption.js, fields.js, specFields.js
+      store/               designStore, photoStore, captionStore (zustand; screens subscribe with selectors)
+      lib/                 caption.js, aiCaption.js, fields.js, specFields.js, exportActions.js
+    drafts/store/          draftStore (save queue, autosave, reopen / new / delete)
+    posts/store/           postsStore (list, refresh, Instagram permalink lookup)
+    instagram/store/       instagramStore (account, feed, stats, publish, schedule)
+    settings/store/        settingsStore (contact, logo, Supabase sync)
+    auth/store/            authStore (signed-in user, set once by App.jsx)
+    ui/store/              toastStore (say())
     templates/             index.js (TEMPLATES, renderTo, fontsReady)
       shared/blocks.js     formatting (smartCase, normOffer, fmtPrice), text stack layout, spec icons
       shared/pro.js        light/dark "pro" scene, two-tone title, product placement, pills
@@ -45,14 +50,14 @@ scripts/                   icons, render (test PNGs), ui-screens, logo-sheet
 ```
 
 ## Data flow
-Photo -> `readFile`/`shrink` -> `HTMLImageElement` in `useEditor` -> `PostCanvas` calls
+Photo -> `readFile`/`shrink` -> `HTMLImageElement` in `photoStore` -> `PostCanvas` calls
 `renderTo(canvas, tpl, type, theme, data)` -> template draw function. The same function renders
 the preview and the export (JPEG/PNG blob), so preview equals output.
 Photos with a uniform light background are analysed (`photoBg`) and cut out (`cutout`, edge flood fill
 with soft alpha), so products sit cleanly on any background and are never cropped (contain-fit).
 
 ## State
-A single hook (`useEditor`, composed from `useSettings`, `usePhoto`, `useDraft`, `useCaption`, `usePosts`, `useInstagram`) owns the editor state. Persistent small values (CTA, info, logo cache)
+Small zustand stores (one per domain, see `features/*/store/`) own the editor state; cross-domain actions call other stores through `getState()`, and `app/initStores.js` wires the effects that sync with the outside world (fonts, localStorage, Supabase, timers). Persistent small values (CTA, info, logo cache)
 go through `LS` (localStorage, `nm_` prefix). Screens are local state in `AppShell.jsx` (no router).
 
 ## Storage layers
@@ -69,7 +74,7 @@ Themes live in `features/themes/data/themes.json` (colors, decoration id, badge,
 RAM, storage, camera, battery and screen are separate fields in `features/editor/lib/specFields.js`. They are serialized into the existing `posts.spec` text column (`"12GB RAM | 256GB | 48MP | 5000mAh"`), so no migration is needed; `parseSpec` converts old free-text specs back into fields (unknown parts are kept as "extra").
 
 ## Drafts
-`useEditor` autosaves a draft 2.5 s after the last change (`persist("draft")`): signed in, the row in `posts` gets `status=draft`, a JPEG preview and the original photo (`photo_path`); offline, localStorage keeps up to 10 drafts with a downscaled photo. Export/share/publish calls `remember()`, which turns the same row into `status=posted`. Device fields (`code`, `region`, `noActive`) are drawn by `shared/meta.js` (vector flags) inside the common text stack, so every template shows them.
+`draftStore` autosaves a draft 2.5 s after the last change (`persist("draft")`): signed in, the row in `posts` gets `status=draft`, a JPEG preview and the original photo (`photo_path`); offline, localStorage keeps up to 10 drafts with a downscaled photo. Export/share/publish calls `remember()`, which turns the same row into `status=posted`. Device fields (`code`, `region`, `noActive`) are drawn by `shared/meta.js` (vector flags) inside the common text stack, so every template shows them.
 
 ## Security
 - RLS on all tables; users only see their own rows.

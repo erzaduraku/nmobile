@@ -1,9 +1,12 @@
+import { useShallow } from 'zustand/react/shallow'
+import { useDesignStore, useTheme, useRenderData } from '@/features/editor/store/designStore.js'
 import { Image as ImageIcon, RectangleVertical, Check } from 'lucide-react'
 import PostCanvas from '@/components/canvas/PostCanvas.jsx'
 import { TEMPLATES } from '@/features/templates/index.js'
 
-export default function TemplateStep({ ed }) {
-  const { data, ready, setTpl, setType, th, theme, tpl, type } = ed
+export default function TemplateStep() {
+  const { ready, setTpl, setType, tpl, type } = useDesignStore(useShallow((s) => ({ ready: s.ready, setTpl: s.setTpl, setType: s.setType, tpl: s.tpl, type: s.type })))
+  const data = useRenderData(), th = useTheme()
   return (
           <div>
             <div className="grid grid-cols-2 gap-2 p-1 bg-neutral-100 rounded-2xl mb-4">

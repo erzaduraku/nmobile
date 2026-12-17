@@ -1,9 +1,10 @@
+import { useDesignStore } from '@/features/editor/store/designStore.js'
 import { Check, Lightbulb } from 'lucide-react'
 import { THEMES, GROUPS, suggestTheme } from '@/features/themes/themes.js'
 import ThemeCard from '@/features/themes/components/ThemeCard.jsx'
 
-export default function ThemeStep({ ed }) {
-  const { setTheme, theme } = ed
+export default function ThemeStep() {
+  const setTheme = useDesignStore((s) => s.setTheme), theme = useDesignStore((s) => s.theme)
   const sug = suggestTheme()
   return (
     <div>

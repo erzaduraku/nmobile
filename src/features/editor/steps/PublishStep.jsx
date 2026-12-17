@@ -1,3 +1,11 @@
+import { useShallow } from 'zustand/react/shallow'
+import { useCaptionStore, useCaption, copyCaption } from '@/features/editor/store/captionStore.js'
+import { useInstagramStore, igUrlFor } from '@/features/instagram/store/instagramStore.js'
+import { useSettingsStore } from '@/features/settings/store/settingsStore.js'
+import { useAuthStore } from '@/features/auth/store/authStore.js'
+import { useDraftStore } from '@/features/drafts/store/draftStore.js'
+import { download, share } from '../lib/exportActions.js'
+import { say } from '@/features/ui/store/toastStore.js'
 import { useState } from 'react'
 import { Send, Download, Copy, Sparkles, Loader2, Zap as Instagram, ExternalLink, CheckCircle2, Repeat, Undo2, AlignLeft, ListChecks, CalendarClock, BadgePercent, MessageCircleQuestion, Briefcase, List, Tag, Phone, Hash } from 'lucide-react'
 import Modal from '@/components/ui/Modal.jsx'
@@ -8,15 +16,18 @@ import { CAPTION_STYLES, HASHTAG_SETS, IG_MAX_CHARS, IG_MAX_TAGS, countTags } fr
 
 const STYLE_ICON = { short: AlignLeft, detailed: ListChecks, offer: BadgePercent, question: MessageCircleQuestion, pro: Briefcase, bullets: List }
 
-export default function PublishStep({ ed }) {
-  const { caption, copyCaption, download, ig, igBusy, igLink, publishDirect, setCaption, setCaptionEdited, setVariant, share, published, igUrlFor, capOpts, setCapOpts, captionEdited, contact = {}, schedulePost, user, say, exporting } = ed
+export default function PublishStep() {
+  const caption = useCaption()
+  const { captionEdited, capOpts, setCaption, setCaptionEdited, setVariant, setCapOpts } = useCaptionStore(useShallow((s) => ({ captionEdited: s.captionEdited, capOpts: s.capOpts, setCaption: s.setCaption, setCaptionEdited: s.setCaptionEdited, setVariant: s.setVariant, setCapOpts: s.setCapOpts })))
+  const { ig, igBusy, igLink, publishDirect, published, schedulePost } = useInstagramStore(useShallow((s) => ({ ig: s.ig, igBusy: s.igBusy, igLink: s.igLink, publishDirect: s.publishDirect, published: s.published, schedulePost: s.schedulePost })))
+  const contact = useSettingsStore((s) => s.contact), user = useAuthStore((s) => s.user), exporting = useDraftStore((s) => s.exporting)
   const [aiBusy, setAiBusy] = useState(false)
   // Groq writes a new Albanian caption; on any failure the current caption stays and the built-in generator keeps working
   async function genAi() {
     if (aiBusy) return
     setAiBusy(true)
     try {
-      const text = await generateAiCaption(ed, caption)
+      const text = await generateAiCaption(caption)
       if (captionEdited || !mine) setMine(caption)
       setCaption(text); setCaptionEdited(true)
     } catch (e) { say(e?.message || 'Gjenerimi me AI dështoi. Provo sërish.') }

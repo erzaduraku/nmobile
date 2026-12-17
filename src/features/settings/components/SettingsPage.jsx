@@ -1,3 +1,6 @@
+import { useInstagramStore } from '@/features/instagram/store/instagramStore.js'
+import { useSettingsStore } from '@/features/settings/store/settingsStore.js'
+import { useAuthStore } from '@/features/auth/store/authStore.js'
 import { useState } from 'react'
 import { LogOut, Upload, RotateCcw, Zap, Unlink, CheckCircle2, CircleAlert, Loader2 } from 'lucide-react'
 import Logo from '@/components/ui/Logo.jsx'
@@ -7,8 +10,10 @@ import { supabase, supabaseReady } from '@/lib/supabase/client.js'
 import { readFile, shrink } from '@/lib/image/imageUtils.js'
 
 // Settings page: Instagram connection card, logo, account.
-export default function SettingsPage({ ed }) {
-  const { ig, logoUrl, setIg, setLogoUrl, user, contact, setContact, igLoading, igConnecting } = ed
+export default function SettingsPage() {
+  const ig = useInstagramStore((s) => s.ig), setIg = useInstagramStore((s) => s.setIg), igLoading = useInstagramStore((s) => s.igLoading), igConnecting = useInstagramStore((s) => s.igConnecting)
+  const logoUrl = useSettingsStore((s) => s.logoUrl), setLogoUrl = useSettingsStore((s) => s.setLogoUrl), contact = useSettingsStore((s) => s.contact), setContact = useSettingsStore((s) => s.setContact)
+  const user = useAuthStore((s) => s.user)
   const [logoBusy, setLogoBusy] = useState(false)
   const [discBusy, setDiscBusy] = useState(false)
   const [outBusy, setOutBusy] = useState(false)

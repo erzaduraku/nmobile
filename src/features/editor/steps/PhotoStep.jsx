@@ -1,11 +1,13 @@
+import { usePhotoStore } from '@/features/editor/store/photoStore.js'
 import { Camera, Eraser, Undo2, Sparkles, Loader2 } from 'lucide-react'
 
 // Photo step: upload + background removal (fast automatic for solid/gradient backgrounds of any
 // colour, AI for busy backgrounds) with undo to the original upload.
 const CHECKER = { backgroundColor: '#fff', backgroundImage: 'linear-gradient(45deg,#e5e5e5 25%,transparent 25%),linear-gradient(-45deg,#e5e5e5 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e5e5e5 75%),linear-gradient(-45deg,transparent 75%,#e5e5e5 75%)', backgroundSize: '20px 20px', backgroundPosition: '0 0,0 10px,10px -10px,-10px 0' }
 
-export default function PhotoStep({ ed }) {
-  const { img, onPhoto, photoMissing, bg, setBgRemoved, photoBlob } = ed
+export default function PhotoStep() {
+  const img = usePhotoStore((s) => s.img), photoMissing = usePhotoStore((s) => s.photoMissing), bg = usePhotoStore((s) => s.bg)
+  const onPhoto = usePhotoStore((s) => s.onPhoto), setBgRemoved = usePhotoStore((s) => s.setBgRemoved), photoBlob = usePhotoStore((s) => s.photoBlob)
   const hasOrig = Boolean(photoBlob().orig)
   const busy = bg.busy
   return (

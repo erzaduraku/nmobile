@@ -1,3 +1,5 @@
+import { useDesignStore } from '@/features/editor/store/designStore.js'
+import { useDraftStore } from '@/features/drafts/store/draftStore.js'
 import { useState } from 'react'
 import { Save, Check, Loader2, ChevronDown, Plus, X, ImagePlus } from 'lucide-react'
 import { CONDITIONS, NOTES, CTAS, TITLES, BADGES, SWATCHES } from '../lib/fields.js'
@@ -9,8 +11,9 @@ import { SPEC_FIELDS, normField } from '../lib/specFields.js'
 import { Cpu, HardDrive, Camera, BatteryFull, Smartphone } from 'lucide-react'
 const ICONS = { ram: Cpu, storage: HardDrive, camera: Camera, battery: BatteryFull, screen: Smartphone }
 
-export default function DetailsStep({ ed }) {
-  const { cta, info, model, offer, price, setCta, setInfo, setModel, setOffer, setPrice, specF, setSpecField, code, setCode, region, setRegion, noActive, setNoActive, saveDraft, draftState, x, setX, tpl, type } = ed
+export default function DetailsStep() {
+  const { cta, info, model, offer, price, setCta, setInfo, setModel, setOffer, setPrice, specF, setSpecField, code, setCode, region, setRegion, noActive, setNoActive, x, setX, tpl, type } = useDesignStore()
+  const saveDraft = useDraftStore((s) => s.saveDraft), draftState = useDraftStore((s) => s.draftState)
   // Only inputs the selected template draws (values stay in state when switching templates)
   const has = (k) => fs.has(k), fs = templateFields(tpl, type)
   const anyMore = ['title', 'slogan', 'badge', 'colors', 'spec', 'meta', 'photo2', 'info'].some(has)
