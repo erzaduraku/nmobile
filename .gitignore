@@ -15,3 +15,6 @@ supabase/.temp/
 n-mobile-renders/
 renders/
 render-output/
+
+# Test coverage output
+coverage/

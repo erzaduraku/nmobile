@@ -1,3 +1,4 @@
+import { splitSpec } from '@/features/templates/shared/blocks.js'
 // Specifikat si fusha të veçanta. Ruhen ende si një tekst `spec` ("12GB RAM | 256GB | 48MP | 5000mAh | 6.9\""),
 // kështu postimet e vjetra dhe kolona ekzistuese funksionojnë pa migrim.
 export const SPEC_FIELDS = [
@@ -14,7 +15,7 @@ const num = (v) => (v || '').trim().replace(',', '.')
 export function normField(id, v) {
   const s = num(v); if (!s) return ''
   const n = /^\d+(\.\d+)?$/.test(s)
-  if (id === 'ram') return (n ? s + 'GB' : s.replace(/\s*ram$/i, '').replace(/gb$/i, 'GB'))
+  if (id === 'ram') { const r = s.replace(/\s*ram$/i, ''); return /^\d+(\.\d+)?$/.test(r) ? r + 'GB' : r.replace(/gb$/i, 'GB') }
   if (id === 'storage') return n ? (Number(s) <= 4 ? s + 'TB' : s + 'GB') : s.replace(/(gb|tb)$/i, (u) => u.toUpperCase())
   if (id === 'camera') return n ? s + 'MP' : s.replace(/mp$/i, 'MP')
   if (id === 'battery') return n ? s + 'mAh' : s.replace(/mah$/i, 'mAh')
@@ -29,12 +30,17 @@ export function composeSpec(f) {
   if ((f.extra || '').trim()) out.push(f.extra.trim())
   return out.join(' | ')
 }
+// Etiketa në fillim të pjesës ("Kamera 48MP", "Ekrani 6.7\"") -> fusha
+const LABELS = { kamera: 'camera', camera: 'camera', bateria: 'battery', battery: 'battery', ekrani: 'screen', screen: 'screen', display: 'screen', ram: 'ram', memoria: 'storage', storage: 'storage' }
+const LABELED = /^(kamera|camera|bateria|battery|ekrani|screen|display|ram|memoria|storage)\b\s*:?\s*(.+)$/i
 // Tekst i vjetër -> fusha (pjesët e panjohura ruhen te `extra`)
 export function parseSpec(text) {
   const f = { ...EMPTY_SPECS }, extra = []
-  for (const p0 of (text || '').split(/\s*[|,;•]\s*/)) {
+  for (const p0 of splitSpec(text)) {
     const p = p0.trim(); if (!p) continue; const q = p.toLowerCase()
-    if (/ram/.test(q) && !f.ram) f.ram = p.replace(/\s*ram\s*/i, '').trim()
+    const lab = p.match(LABELED), field = lab && LABELS[lab[1].toLowerCase()]
+    if (field && !f[field]) f[field] = field === 'ram' ? lab[2].replace(/\s*ram\s*/i, '').trim() : lab[2].replace(/\s+/g, '')
+    else if (/\d\s*(?:gb\s*)?ram\b|\bram\b\s*\d/.test(q) && !f.ram) f.ram = p.replace(/\s*ram\s*/i, '').trim()
     else if (/\d\s*mp\b|kamer|camera/.test(q) && !f.camera) f.camera = p.replace(/\s+/g, '')
     else if (/mah/.test(q) && !f.battery) f.battery = p.replace(/\s+/g, '')
     else if (/^\d+([.,]\d+)?\s*(gb|tb)$/.test(q) && !f.storage) f.storage = p.replace(/\s+/g, '')

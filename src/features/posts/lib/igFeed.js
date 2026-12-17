@@ -20,7 +20,7 @@ export function mergeIgFeed(posts, media, stats = {}) {
     const i = byMedia.get(String(m.id))
     if (i != null) {
       const p = out[i]
-      out[i] = { ...p, ig: m, ig_permalink: p.ig_permalink || m.permalink || null, ig_stats: st || p.ig_stats || ig_stats }
+      out[i] = { ...p, ig: m, ig_permalink: p.ig_permalink || m.permalink || null, ig_stats: { ...base, ...(st || p.ig_stats || {}) } }
     } else {
       out.push({
         id: igRowId(m.id), igOnly: true, ig: m, status: 'posted', ig_media_id: m.id, ig_permalink: m.permalink || null,

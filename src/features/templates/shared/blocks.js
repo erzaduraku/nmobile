@@ -15,7 +15,11 @@ export function priceNum(p) {
 export const fmtPrice = (p) => { const n = priceNum(p); if (n == null) return (p || '').trim(); return (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')) + '€' }
 export const ink = (hex) => { if (!hex || hex[0] !== '#') return '#fff'; const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#111' : '#fff' }
 export const hasP = (d) => Boolean((d.price || '').trim())
-export const specParts = (sp) => (sp || '').split(/\s*[|,;•]\s*/).map((x) => x.trim()).filter(Boolean)
+// The one spec splitter: on | ; • and commas, except a comma between digits (6,9")
+export const splitSpec = (sp) => (sp || '').split(/\s*(?:[|;•]|,(?!\d)|(?<!\d),)\s*/)
+export const specParts = (sp) => splitSpec(sp).map((x) => x.trim()).filter(Boolean)
+// What renderTo draws: parts in smart case, joined with a pipe
+export const normSpec = (sp) => splitSpec(sp).map(smartCase).join(' | ')
 export const specText = (sp) => specParts(sp).join('  |  ')
 export const DICT = { iphone: 'iPhone', ipad: 'iPad', airpods: 'AirPods', macbook: 'MacBook', galaxy: 'Galaxy', samsung: 'Samsung', xiaomi: 'Xiaomi', redmi: 'Redmi', poco: 'POCO', huawei: 'Huawei', honor: 'Honor', pixel: 'Pixel', google: 'Google', oneplus: 'OnePlus', oppo: 'OPPO', realme: 'realme', vivo: 'vivo', motorola: 'Motorola', nokia: 'Nokia', pro: 'Pro', max: 'Max', ultra: 'Ultra', plus: 'Plus', mini: 'mini', note: 'Note', fold: 'Fold', flip: 'Flip', fe: 'FE', se: 'SE', lite: 'Lite', edge: 'Edge', air: 'Air' }
 // Shkronja të mëdha të zgjuara: "iphone 18 pro 256gb" -> "iPhone 18 Pro 256GB"

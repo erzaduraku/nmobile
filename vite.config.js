@@ -5,6 +5,23 @@ import { fileURLToPath } from 'node:url'
 
 export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  test: {
+    environment: 'node',
+    include: ['src/**/*.test.js'],
+    coverage: {
+      provider: 'v8',
+      include: [
+        'src/features/templates/shared/blocks.js',
+        'src/features/editor/lib/specFields.js',
+        'src/features/editor/lib/caption.js',
+        'src/features/posts/lib/limits.js',
+        'src/features/posts/lib/schedule.js',
+        'src/features/posts/lib/scheduleCalendar.js',
+        'src/features/posts/lib/promote.js',
+        'src/features/posts/lib/igFeed.js',
+      ],
+    },
+  },
   build: {
     rollupOptions: {
       output: {

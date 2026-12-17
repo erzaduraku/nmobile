@@ -10,7 +10,9 @@
     "icons": "node scripts/icons.mjs",
     "render-test": "node scripts/render.mjs",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.0",
@@ -29,6 +31,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@vitejs/plugin-react": "^4.7.0",
+    "@vitest/coverage-v8": "^2.1.9",
     "autoprefixer": "^10.6.1",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
@@ -41,6 +44,7 @@
     "sharp": "^0.35.5",
     "tailwindcss": "^3.4.19",
     "vite": "^5.4.21",
-    "vite-plugin-pwa": "^0.20.5"
+    "vite-plugin-pwa": "^0.20.5",
+    "vitest": "^2.1.9"
   }
 }

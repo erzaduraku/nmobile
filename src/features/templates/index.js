@@ -12,7 +12,7 @@ import studio from './designs/studio.js'
 import catalog from './designs/catalog.js'
 import bento from './designs/bento.js'
 import { ovTitle, ovBar, ovMin, ovDeal, ovGlass } from './designs/mbifoto.js'
-import { SIZES, smartCase, normOffer } from './shared/blocks.js'
+import { SIZES, smartCase, normOffer, normSpec } from './shared/blocks.js'
 export { REGIONS } from './shared/meta.js'
 export { SIZES, fmtPrice, specParts, smartCase, normOffer } from './shared/blocks.js'
 
@@ -54,7 +54,7 @@ export function renderTo(canvas, tplId, type, theme, data, scale = 1) {
   const ctx = canvas.getContext('2d')
   ctx.setTransform(scale, 0, 0, scale, 0, 0); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'
   const tpl = TEMPLATES.find((x) => x.id === tplId) || TEMPLATES[0]
-  const d = { ...data, model: smartCase(data.model), offer: normOffer(data.offer), spec: (data.spec || '').split(/\s*[|,;•]\s*/).map(smartCase).join(' | ') }
+  const d = { ...data, model: smartCase(data.model), offer: normOffer(data.offer), spec: normSpec(data.spec) }
   ctx.save(); tpl.draw(ctx, w, h, d, theme); ctx.restore()
 }
 

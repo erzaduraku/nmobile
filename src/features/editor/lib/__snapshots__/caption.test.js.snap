@@ -1,0 +1,108 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`makeCaption > every style produces text > bullets snapshot 1`] = `
+"iPhone 16 Pro 256GB
+
+• Gjendja: I ri në pako
+• RAM: 8GB
+• Memoria: 256GB
+• Kamera: 48MP
+• Bateria: 4000mAh
+• Ekrani: 6.3"
+• 5G
+• Ngjyrat: Titan, Zi (+20€)
+• Çmimi: 899€ (më parë 1000€)
+• Zbritje: 10%
+• Rezervo me një mesazh
+
+N Mobile
+• Tel / WhatsApp: 044 111 222
+• Adresa: Prizren
+
+#nmobile #iphone #iphone16pro #telefona #prizren #kosova #oferta #zbritje"
+`;
+
+exports[`makeCaption > every style produces text > detailed snapshot 1`] = `
+"iPhone 16 Pro 256GB tani në N Mobile.
+
+Specifikat:
+– RAM: 8GB
+– Memoria: 256GB
+– Kamera: 48MP
+– Bateria: 4000mAh
+– Ekrani: 6.3"
+– 5G
+
+Gjendja: I ri në pako
+Ngjyrat: Titan, Zi (+20€)
+
+Çmimi: 899€ (më parë 1000€)
+Ofertë: 10% zbritje.
+Rezervoje me një mesazh.
+
+N Mobile
+Tel / WhatsApp: 044 111 222
+Adresa: Prizren
+
+#nmobile #iphone #iphone16pro #telefona #prizren #kosova #oferta #zbritje"
+`;
+
+exports[`makeCaption > every style produces text > offer snapshot 1`] = `
+"Ofertë speciale: iPhone 16 Pro 256GB
+
+Më parë: 1000€
+Tani: 899€
+Kurseni 101€.
+Zbritje: 10%
+I ri në pako · 8GB RAM, 256GB memorie, kamerë 48MP
+
+Sasia është e kufizuar, mos e lër për nesër.
+Eja në dyqan ose na shkruaj në DM.
+
+N Mobile
+Tel / WhatsApp: 044 111 222
+Adresa: Prizren
+
+#nmobile #iphone #iphone16pro #telefona #prizren #kosova #oferta #zbritje"
+`;
+
+exports[`makeCaption > every style produces text > pro snapshot 1`] = `
+"Ju prezantojmë iPhone 16 Pro 256GB.
+Vjen me 8GB RAM, 256GB memorie, kamerë 48MP, bateri 4000mAh dhe ekran 6.3", 5G.
+Gjendja: I ri në pako. Ngjyrat në dispozicion: titan dhe zi (+20€).
+
+Çmimi: 899€ (më parë 1000€).
+Zbritje: 10%.
+Për informata shtesë, na shkruani në DM.
+
+N Mobile
+Tel / WhatsApp: 044 111 222
+Adresa: Prizren
+
+#nmobile #iphone #iphone16pro #telefona #prizren #kosova #oferta #zbritje"
+`;
+
+exports[`makeCaption > every style produces text > question snapshot 1`] = `
+"A je gati për iPhone 16 Pro 256GB?
+Vjen me 8GB RAM, 256GB memorie dhe kamerë 48MP. Gjendja: I ri në pako.
+Në ngjyrat titan dhe zi (+20€). Cilën do ta zgjidhje?
+Nga 1000€, tani vetëm 899€.
+
+Na trego në komente çka mendon.
+
+N Mobile
+Tel / WhatsApp: 044 111 222
+Adresa: Prizren
+
+#nmobile #iphone #iphone16pro #telefona #prizren #kosova #oferta #zbritje"
+`;
+
+exports[`makeCaption > every style produces text > short snapshot 1`] = `
+"iPhone 16 Pro 256GB, tani në N Mobile. I ri në pako.
+Nga 1000€, tani 899€.
+Eja në dyqan.
+
+N Mobile · Tel / WhatsApp: 044 111 222 · Adresa: Prizren
+
+#nmobile #iphone #iphone16pro #telefona #prizren #kosova #oferta #zbritje"
+`;
