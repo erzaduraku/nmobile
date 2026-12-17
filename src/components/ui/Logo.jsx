@@ -1,19 +1,5 @@
-import { useId } from 'react'
-import { N_SHAPE, SLASH, MARK_W, LOGO_VARIANTS, L, WORD, WORD_FONT, pts } from '../../lib/canvas/logoGeom.js'
-
-function MarkShape({ color }) {
-  const id = useId().replace(/:/g, '')
-  return (
-    <>
-      <defs><clipPath id={id}><path clipRule="evenodd" d={`M-200 -200H400V300H-200Z M${pts(SLASH).replace(/ /g, ' L')}Z`} /></clipPath></defs>
-      <polygon points={pts(N_SHAPE)} fill={color} clipPath={`url(#${id})`} />
-    </>
-  )
-}
-
-export function Mark({ size = 36, variant = 'red' }) {
-  return <svg width={(size * MARK_W) / 100} height={size} viewBox={`0 0 ${MARK_W} 100`} aria-hidden="true"><MarkShape color={LOGO_VARIANTS[variant].a} /></svg>
-}
+import { LOGO_VARIANTS, L, WORD, WORD_FONT } from '@/lib/canvas/logoGeom.js'
+import MarkShape from './MarkShape.jsx'
 
 // Logoja si SVG (gjeometria e njëjtë me canvas-in)
 export default function Logo({ size = 36, custom, variant = 'red' }) {

@@ -1,4 +1,4 @@
-import { font, rr, drawLogo } from '../../../lib/canvas/draw.js'
+import { font, rr, drawLogo } from '@/lib/canvas/draw.js'
 import { shade, slash, slashes } from './blocks.js'
 
 /* Mjete për template-t e reja: zonat e sigurta, footer-i me kontakt,

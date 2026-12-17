@@ -1,4 +1,4 @@
-import { drawDeco, drawLogo, rr, font, fit } from '../../../lib/canvas/draw.js'
+import { drawDeco, drawLogo, rr, font, fit } from '@/lib/canvas/draw.js'
 import { stack, specParts, specIcon, hasP, fmtPrice, ASK } from '../shared/blocks.js'
 import { proPhoto, proTitle } from '../shared/pro.js'
 import { metaRows, metaRow, colorsRow } from '../shared/meta.js'

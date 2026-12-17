@@ -1,14 +1,15 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
-import Logo from '../components/ui/Logo.jsx'
-import Auth from '../features/auth/Auth.jsx'
-import NewPassword from '../features/auth/NewPassword.jsx'
-import { supabase, supabaseReady } from '../lib/supabase.js'
-import { LS } from '../lib/storage.js'
-import Spinner from '../components/ui/Spinner.jsx'
+import Logo from '@/components/ui/Logo.jsx'
+import Auth from '@/features/auth/components/Auth.jsx'
+import NewPassword from '@/features/auth/components/NewPassword.jsx'
+import { supabase, supabaseReady } from '@/lib/supabase/client.js'
+import { LS } from '@/lib/storage/localStorage.js'
+import { useAuthStore } from '@/features/auth/store/authStore.js'
+import Spinner from '@/components/ui/Spinner.jsx'
 
 // The editor (templates, canvas, Instagram) is downloaded only after login
-const Editor = lazy(() => import('./Editor.jsx'))
+const AppShell = lazy(() => import('./AppShell.jsx'))
 
 // Entry gate: splash -> (missing config notice | login | editor)
 export default function App() {
@@ -16,11 +17,13 @@ export default function App() {
   const [session, setSession] = useState(undefined)
   const [recovery, setRecovery] = useState(false)
   const [localMode, setLocalMode] = useState(LS.get('local') === '1')
+  // the signed-in user lives in the auth store (read by every other store); set it before the session state so the editor sees it on mount
+  const applySession = (s) => { useAuthStore.getState().setUser(s?.user || null); setSession(s) }
   useEffect(() => { const t = setTimeout(() => setSplash(false), 1100); return () => clearTimeout(t) }, [])
   useEffect(() => {
-    if (!supabaseReady) { setSession(null); return }
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data } = supabase.auth.onAuthStateChange((ev, s) => { setSession(s); if (ev === 'PASSWORD_RECOVERY') setRecovery(true) })
+    if (!supabaseReady) { applySession(null); return }
+    supabase.auth.getSession().then(({ data }) => applySession(data.session))
+    const { data } = supabase.auth.onAuthStateChange((ev, s) => { applySession(s); if (ev === 'PASSWORD_RECOVERY') setRecovery(true) })
     return () => data.subscription.unsubscribe()
   }, [])
 
@@ -38,7 +41,7 @@ export default function App() {
     </div>
   )
   if (supabaseReady && !session) return <Auth />
-  return <>{recovery && <NewPassword done={() => setRecovery(false)} />}<Suspense fallback={<Spinner full />}><Editor user={session?.user || null} /></Suspense></>
+  return <>{recovery && <NewPassword done={() => setRecovery(false)} />}<Suspense fallback={<Spinner full />}><AppShell /></Suspense></>
 }
 
 // ---------- Redaktori me tabs ----------

@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 const out = process.env.OUT || '/workspace/n-mobile-renders'
 fs.mkdirSync(out, { recursive: true })
-const srv = spawn('npx', ['vite', 'preview', '--port', '4319', '--strictPort'], { stdio: 'ignore' })
+const srv = spawn('npx', ['vite', 'preview', '--port', '4319', '--strictPort'], { stdio: 'ignore', shell: process.platform === 'win32' })
 await new Promise((r) => setTimeout(r, 2500))
 const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome' })
 const page = await browser.newPage()
@@ -59,3 +59,6 @@ const shots = await page.evaluate(async () => {
 for (const [n, d] of shots) fs.writeFileSync(`${out}/${n}`, Buffer.from(d.split(',')[1], 'base64'))
 console.log('U krijuan', shots.length, 'PNG në', out)
 await browser.close(); srv.kill()
+await browser.close()
+srv.kill()
+process.exit(0)

@@ -1,4 +1,4 @@
-import { font, rr, photoBg, wrapFit } from '../../../lib/canvas/draw.js'
+import { font, rr, photoBg, wrapFit } from '@/lib/canvas/draw.js'
 import { fmtPrice, hasP, priceNum, modelText, ASK, specParts, specIcon } from './blocks.js'
 import { metaRows } from './meta.js'
 import { proPhoto } from './pro.js'

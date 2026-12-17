@@ -1,4 +1,4 @@
-import { font, rr, photoBg, drawLogo, cutout } from '../../../lib/canvas/draw.js'
+import { font, rr, photoBg, drawLogo, cutout } from '@/lib/canvas/draw.js'
 import { modelText, shade } from './blocks.js'
 
 /* Gjuha vizuale "pro": sfond i çelët, njolla të buta me ngjyrën e temës,

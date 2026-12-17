@@ -1,4 +1,4 @@
-import { drawLogo, drawDeco, font, rr } from '../../../lib/canvas/draw.js'
+import { drawLogo, drawDeco, font, rr } from '@/lib/canvas/draw.js'
 import { stack, shade } from '../shared/blocks.js'
 import { proPhoto, proTitle, proPill } from '../shared/pro.js'
 import { silkBg, glow } from '../shared/silk.js'
