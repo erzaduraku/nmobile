@@ -31,6 +31,7 @@ export default defineConfig({
           if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'react'
           if (id.includes('@supabase')) return 'supabase'
           if (id.includes('lucide-react')) return 'icons'
+          if (id.includes('@sentry')) return 'sentry'
         },
       },
     },
@@ -56,8 +57,8 @@ export default defineConfig({
           { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ]
       },
-      // the AI background-removal runtime (onnxruntime, lazy-loaded) is not precached for offline use
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'], globIgnores: ['**/ort*', '**/*.wasm'] }
+      // the AI background-removal runtime (onnxruntime) and the Sentry chunk (both lazy-loaded) are not precached
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'], globIgnores: ['**/ort*', '**/*.wasm', '**/sentry*'] }
     })
   ]
 })
