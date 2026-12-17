@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { X, Loader2 } from 'lucide-react'
+import { useModalBack } from '@/hooks/useHistoryNav.js'
 
 // Fullscreen image viewer. Closes on X, backdrop tap or Escape; locks body scroll while open.
 // `src` can be null while the full-size image is still rendering (shows a spinner).
 export default function ImageLightbox({ src, alt = '', onClose }) {
+  useModalBack(onClose)
   const close = useRef(onClose); close.current = onClose
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && close.current()

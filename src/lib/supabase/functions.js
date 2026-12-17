@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase/client.js'
+import { reportError } from '@/lib/errors.js'
 
 // Calls an Edge Function and returns its JSON. On a non-2xx answer supabase-js only says
 // "Edge Function returned a non-2xx status code"; the real reason is in the response body
@@ -9,7 +10,7 @@ export async function invokeFn(name, body) {
   let j = data || null, status = 0
   if (error?.context && typeof error.context.json === 'function') {
     status = error.context.status || 0
-    try { j = await error.context.clone().json() } catch { try { j = { error: await error.context.text() } } catch {} }
+    try { j = await error.context.clone().json() } catch { try { j = { error: await error.context.text() } } catch (e2) { reportError(e2, 'invokeFn.body') } }
   }
   const e = new Error(friendlyError(j, status, error?.message))
   e.status = status; e.body = j; e.code = j?.code

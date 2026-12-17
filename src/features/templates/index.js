@@ -13,6 +13,7 @@ import catalog from './designs/catalog.js'
 import bento from './designs/bento.js'
 import { ovTitle, ovBar, ovMin, ovDeal, ovGlass } from './designs/mbifoto.js'
 import { SIZES, smartCase, normOffer, normSpec } from './shared/blocks.js'
+import { reportError } from '@/lib/errors.js'
 export { REGIONS } from './shared/meta.js'
 export { SIZES, fmtPrice, specParts, smartCase, normOffer } from './shared/blocks.js'
 
@@ -60,5 +61,5 @@ export function renderTo(canvas, tplId, type, theme, data, scale = 1) {
 
 export async function fontsReady() {
   const list = ['400 20px "Montserrat"', '600 20px "Montserrat"', '700 20px "Montserrat"', '800 20px "Montserrat"', '900 20px "Montserrat"', '700 20px "Playfair Display"', 'italic 700 20px "Playfair Display"', '400 20px "Bebas Neue"', 'italic 800 20px "Barlow Condensed"', 'italic 700 20px "Barlow Condensed"', '600 20px "Barlow Condensed"', '500 20px "Inter"', '600 20px "Inter"']
-  try { await Promise.all(list.map((f) => document.fonts.load(f, 'ABCëç€0'))); await document.fonts.ready } catch (e) {}
+  try { await Promise.all(list.map((f) => document.fonts.load(f, 'ABCëç€0'))); await document.fonts.ready } catch (e) { reportError(e, 'templates.fonts') }
 }

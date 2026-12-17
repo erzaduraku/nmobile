@@ -24,7 +24,7 @@ export async function finishInstagramLogin() {
   // Instagram sends ?error=…&error_reason=…&error_description=… when the login was cancelled or a permission (scope) is not allowed
   const err = u.searchParams.get('error'), reason = u.searchParams.get('error_reason') || '', desc = u.searchParams.get('error_description') || ''
   if (!code && !err) return null
-  history.replaceState(null, '', u.pathname)
+  history.replaceState(history.state, '', u.pathname) // keep the back-navigation state of this entry
   if (err) {
     if (/denied|cancel/i.test(err + reason)) throw new Error('Lidhja e Instagramit u anulua.')
     throw new Error(friendlyError({ error: `${err} ${reason} ${desc}` }, 400))

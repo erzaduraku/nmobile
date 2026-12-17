@@ -16,6 +16,7 @@ import { useSettingsStore } from '@/features/settings/store/settingsStore.js'
 import { usePostsStore, refreshPosts } from '@/features/posts/store/postsStore.js'
 import { useDraftStore, persist, metaNow, detachRow, idRef, draftT, dirty } from '@/features/drafts/store/draftStore.js'
 import { fullCanvas, thumb } from '@/features/editor/lib/exportActions.js'
+import { reportError } from '@/lib/errors.js'
 
 const EMPTY_FEED = { media: [], loaded: false, busy: false, error: '', code: '' }
 const user = () => useAuthStore.getState().user
@@ -62,7 +63,7 @@ export const useInstagramStore = create((set, get) => ({
       const rowId = idRef.current, now = new Date().toISOString()
       set({ published: { id: rowId, ...igx, permalink: igx.ig_permalink }, igLink: igx.ig_permalink || '' }); say('U postua në Instagram')
       // show it under "Të postuarat" right away; the saved row replaces it after refreshPosts()
-      let url = ''; try { url = thumb().toDataURL('image/jpeg', 0.75) } catch {}
+      let url = ''; try { url = thumb().toDataURL('image/jpeg', 0.75) } catch (e) { reportError(e, 'instagram.thumb') }
       usePostsStore.getState().setPosts((list) => [{ ...(list.find((p) => p.id === rowId) || {}), ...metaNow('posted'), ...igx, id: rowId, url: url || list.find((p) => p.id === rowId)?.url, created_at: list.find((p) => p.id === rowId)?.created_at || now, updated_at: now }, ...list.filter((p) => p.id !== rowId)])
       get().setIgFeed((f) => ({ ...f, loaded: false })) // reload the Instagram feed (merged by ig_media_id, no duplicate)
       const b = await new Promise((res) => c.toBlob(res, 'image/png'))
@@ -100,7 +101,7 @@ export const useInstagramStore = create((set, get) => ({
       const media = r.media || []
       setIgFeed({ media, loaded: true, busy: false, error: '', code: '' })
       if (r.deleted?.length) usePostsStore.getState().markIgDeleted(r.deleted)
-      try { LS.set(feedKey, JSON.stringify(media)) } catch {}
+      try { LS.set(feedKey, JSON.stringify(media)) } catch { /* silent on purpose: the feed cache is optional (localStorage quota) */ }
       return media
     } catch (e) { setIgFeed((f) => ({ ...f, busy: false, loaded: true, error: e.message, code: 'network' })); return null }
   },
@@ -170,7 +171,7 @@ export function initInstagramSync() {
     set({ igStats: {} })
     const key = feedKeyOf(S().ig)
     if (!key) { set({ igFeed: EMPTY_FEED }); return }
-    let media = []; try { media = JSON.parse(LS.get(key, '[]')) } catch {}
+    let media = []; try { media = JSON.parse(LS.get(key, '[]')) } catch { /* silent on purpose: a corrupt cache just means an empty one */ }
     set({ igFeed: { ...EMPTY_FEED, media } })
   }
   const maybeLoadFeed = () => { const { igFeed, ig } = S(); if (user() && ig && !usePostsStore.getState().postsBusy && !igFeed.loaded && !igFeed.busy) S().loadIgFeed() }

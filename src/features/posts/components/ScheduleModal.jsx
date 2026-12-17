@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { CalendarClock, CalendarDays, X } from 'lucide-react'
 import { earliest, toLocalInput, MIN_AHEAD_MIN } from '../lib/schedule.js'
+import { useModalBack } from '@/hooks/useHistoryNav.js'
 import Chip from './schedule/Chip.jsx'
 import Stepper from './schedule/Stepper.jsx'
 import MonthGrid from './schedule/MonthGrid.jsx'
@@ -8,6 +9,7 @@ import { WD, WD_SHORT, MONTHS, cap, QUICK_TIMES, pad, parts, addDays, isoAt, okA
 
 // Albanian date + time picker (Europe/Budapest) for a planned post. onSave(isoTime) may return a promise.
 export default function ScheduleModal({ title = 'Planifiko postimin', initial, onSave, onClose }) {
+  useModalBack(onClose)
   const start = useMemo(() => {
     const ms = initial && Date.parse(initial) > earliest() ? Date.parse(initial) : earliest() + 50 * 60e3
     const v = toLocalInput(Math.ceil(ms / 300e3) * 300e3)

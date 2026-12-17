@@ -9,6 +9,7 @@ import StickyAction from '@/components/layout/StickyAction.jsx'
 import ImageLightbox from '@/components/ui/ImageLightbox.jsx'
 import Spinner from '@/components/ui/Spinner.jsx'
 import Toast from '@/components/ui/Toast.jsx'
+import ErrorBoundary from '@/components/ui/ErrorBoundary.jsx'
 import { TABS as STEPS } from './navigation.js'
 
 // Editor steps are split into their own chunks (loaded when first opened)
@@ -34,14 +35,14 @@ export default function EditorScreen({ onHome }) {
     setZoom((z) => (z ? { src: url } : (URL.revokeObjectURL(url), z))) // u mbyll ndërkohë
   }
   const closeZoom = () => setZoom((z) => { if (z?.src) URL.revokeObjectURL(z.src); return null })
-  const back = () => (i > 0 ? setTab(STEPS[i - 1].id) : onHome())
+  const back = () => history.back() // previous step, or home from the first one (AppShell reacts to the popstate)
 
   const View = STEP_VIEW[tab] || PhotoStep
   return (
     <div className="min-h-full max-w-lg mx-auto flex flex-col">
       <EditorHeader steps={STEPS} index={i} enabled={img} onBack={back} onClose={onHome} onStep={setTab} />
       {preview && <PreviewBar tpl={tpl} type={type} th={th} data={data} ready={ready} onZoom={openZoom} />}
-      <main className="flex-1 p-4 pb-28"><Suspense fallback={<Spinner />}><View /></Suspense></main>
+      <main className="flex-1 p-4 pb-28"><ErrorBoundary key={tab} name={'step:' + tab}><Suspense fallback={<Spinner />}><View /></Suspense></ErrorBoundary></main>
       {next && img && <StickyAction label={`Vazhdo: ${next.name}`} onClick={() => setTab(next.id)} />}
       {zoom && <ImageLightbox src={zoom.src} alt="Pamja e postimit" onClose={closeZoom} />}
       <Toast />

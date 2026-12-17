@@ -6,7 +6,7 @@ export const localPosts = () => { try { return JSON.parse(LS.get('posts', '[]'))
 export const newId = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => { const r = (Math.random() * 16) | 0; return (ch === 'x' ? r : (r & 3) | 8).toString(16) }))
 // Device list (localStorage): metadata + small thumbnail only; photos are in IndexedDB.
 export function writeLocal(out) {
-  try { localStorage.setItem('nm_posts', JSON.stringify(out)); return true } catch {}
+  try { localStorage.setItem('nm_posts', JSON.stringify(out)); return true } catch { /* silent on purpose: quota exceeded, retried below without images */ }
   try { localStorage.setItem('nm_posts', JSON.stringify(out.map((p, i) => (i ? { ...p, url: undefined } : p)))); return true } catch { return false }
 }
 export function saveLocalRow(row) {

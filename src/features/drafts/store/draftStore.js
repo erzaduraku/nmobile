@@ -15,6 +15,7 @@ import { useCaptionStore, getCaption } from '@/features/editor/store/captionStor
 import { useSettingsStore } from '@/features/settings/store/settingsStore.js'
 import { useInstagramStore } from '@/features/instagram/store/instagramStore.js'
 import { refreshPosts } from '@/features/posts/store/postsStore.js'
+import { reportError } from '@/lib/errors.js'
 
 const D = () => useDesignStore.getState(), P = () => usePhotoStore.getState(), C = () => useCaptionStore.getState(), I = () => useInstagramStore.getState()
 
@@ -53,8 +54,8 @@ export const useDraftStore = create((set) => ({
     try {
       await saveQ.current
       const [b1, b2, b0] = await Promise.all([photoOf(p, 'photo'), photoOf(p, 'photo2'), photoOf(p, 'orig')])
-      let im = null; if (b1) { try { im = await blobToImg(b1) } catch {} }
-      let p2 = ''; if (b2) { try { p2 = await blobToDataURL(b2) } catch {} }
+      let im = null; if (b1) { try { im = await blobToImg(b1) } catch (e) { reportError(e, 'draft.restoreImage') } }
+      let p2 = ''; if (b2) { try { p2 = await blobToDataURL(b2) } catch (e) { reportError(e, 'draft.restorePhoto2') } }
       const pst = postStatus(p), isDraft = pst !== 'posted' // drafts and exported posts are edited in place
       clearTimeout(draftT.current); dirty.current = false
       restoring.current = true // state below is loaded, not edited: no autosave (cleared in finally)
@@ -71,11 +72,11 @@ export const useDraftStore = create((set) => ({
       idRef.current = isDraft ? p.id : null
       pathsRef.current = isDraft && !p.pending ? { image_path: p.image_path || null, photo_path: p.photo_path || null, photo2_path: p.photo2_path || null, photo_orig_path: p.photo_orig_path || null } : {}
       photoRef.current = { blob: im ? b1 : null, orig: im ? b0 || null : null, dirty: im ? !(isDraft && p.photo_path) : false }
-      let io = null; if (im && b0) { try { io = await blobToImg(b0) } catch {} }
+      let io = null; if (im && b0) { try { io = await blobToImg(b0) } catch (e) { reportError(e, 'draft.restoreOriginal') } }
       P().setImgOrig(io)
       // Older photos with a solid background (white box): offer the same "Hiq sfondin" toggle
       let smooth = false, cut = Boolean(b0)
-      if (im && !b0) { try { const a = await canFlood(b1); smooth = a.smooth; cut = a.alpha } catch {} }
+      if (im && !b0) { try { const a = await canFlood(b1); smooth = a.smooth; cut = a.alpha } catch (e) { reportError(e, 'draft.restoreCutout') } }
       P().setBg({ removed: cut, smooth, busy: '', progress: 0 })
       photo2Saved.current = isDraft && p.photo2_path ? p2 : ''
       set({ draftId: isDraft ? p.id : null, draftState: '' })
@@ -137,7 +138,7 @@ async function persistNow(status, blob, igExtra) {
       if (photoRef.current.orig) await idbPut(photoKey(id, 'orig'), photoRef.current.orig); else await idbDel(photoKey(id, 'orig'))
       if (p2) await idbPut(photoKey(id, 'photo2'), await dataURLToBlob(p2)); else await idbDel(photoKey(id, 'photo2'))
     } catch (e) { console.error('IndexedDB', e) }
-    let url = ''; try { url = thumb().toDataURL('image/jpeg', 0.75) } catch {}
+    let url = ''; try { url = thumb().toDataURL('image/jpeg', 0.75) } catch (e) { reportError(e, 'draft.thumb') }
     saveLocalRow({ id, created_at: prev?.created_at || now, updated_at: now, ...meta, url, hasPhoto: Boolean(photoRef.current.blob), pending: user ? user.id : undefined, image_path: undefined })
   }
   if (status !== 'posted' && status !== 'scheduled') setDraftId(id) // draft / exported: later edits keep updating this row
@@ -160,8 +161,8 @@ export async function migrateLegacyPhotos() {
   const moved = {}
   for (const p of localPosts()) {
     const m = {}
-    if (typeof p.photoUrl === 'string' && p.photoUrl.startsWith('data:')) { try { await idbPut(photoKey(p.id), await dataURLToBlob(p.photoUrl)); m.photoUrl = undefined; m.hasPhoto = true } catch {} }
-    if (typeof p.extra?.photo2 === 'string' && p.extra.photo2.startsWith('data:')) { try { await idbPut(photoKey(p.id, 'photo2'), await dataURLToBlob(p.extra.photo2)); m.extra = { ...p.extra, photo2: '' } } catch {} }
+    if (typeof p.photoUrl === 'string' && p.photoUrl.startsWith('data:')) { try { await idbPut(photoKey(p.id), await dataURLToBlob(p.photoUrl)); m.photoUrl = undefined; m.hasPhoto = true } catch (e) { reportError(e, 'draft.migratePhoto') } }
+    if (typeof p.extra?.photo2 === 'string' && p.extra.photo2.startsWith('data:')) { try { await idbPut(photoKey(p.id, 'photo2'), await dataURLToBlob(p.extra.photo2)); m.extra = { ...p.extra, photo2: '' } } catch (e) { reportError(e, 'draft.migratePhoto2') } }
     if (Object.keys(m).length) moved[p.id] = m
   }
   if (Object.keys(moved).length) writeLocal(localPosts().map((p) => (moved[p.id] ? { ...p, ...moved[p.id] } : p)))

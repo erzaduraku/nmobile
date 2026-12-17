@@ -16,6 +16,10 @@ import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
 import './styles/index.css'
 import App from './app/App.jsx'
+import ErrorBoundary from './components/ui/ErrorBoundary.jsx'
+import { installGlobalErrorHandlers } from './lib/errors.js'
+
+installGlobalErrorHandlers()
 
 // Hook për testim automatik (render i templates në headless browser)
 if (location.search.includes('test')) {
@@ -23,4 +27,4 @@ if (location.search.includes('test')) {
   Promise.all([import('./features/templates/index.js'), import('./features/themes/themes.js'), import('./lib/canvas/draw.js')])
     .then(([{ renderTo, fontsReady, TEMPLATES }, { THEMES }, { drawLogo, drawMark }]) => { window.__nm = { renderTo, fontsReady, TEMPLATES, THEMES, drawLogo, drawMark } })
 }
-createRoot(document.getElementById('root')).render(<App />)
+createRoot(document.getElementById('root')).render(<ErrorBoundary name="app" fullScreen><App /></ErrorBoundary>)

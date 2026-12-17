@@ -4,6 +4,7 @@ import { floodRemove, aiRemove, canFlood } from '@/lib/image/bgRemove.js'
 import { say } from '@/features/ui/store/toastStore.js'
 import { useDesignStore } from './designStore.js'
 import { useInstagramStore } from '@/features/instagram/store/instagramStore.js'
+import { reportError } from '@/lib/errors.js'
 
 // blob = photo the templates use (cut-out PNG after background removal), orig = the photo as uploaded
 // (only kept while the background is removed, so "Rikthe origjinalin" works after reload); dirty = not yet on server
@@ -32,7 +33,7 @@ export const usePhotoStore = create((set, get) => ({
   // the Photo step then shows the result with "Hiq sfondin" / "Rikthe origjinalin" (and the AI for busy backgrounds).
   applyPhoto: async (blob, orig) => {
     const im = await blobToImg(blob)
-    let io = null; if (orig) { try { io = await blobToImg(orig) } catch {} }
+    let io = null; if (orig) { try { io = await blobToImg(orig) } catch (e) { reportError(e, 'photo.original') } }
     photoRef.current = { blob, orig: orig || null, dirty: true }; set({ img: im, imgOrig: io })
   },
   onPhoto: async (e) => {
