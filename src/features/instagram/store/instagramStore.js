@@ -71,20 +71,18 @@ export const useInstagramStore = create((set, get) => ({
       } catch (e) {
         reportError(e, 'instagram.thumb')
       }
-      usePostsStore
-        .getState()
-        .setPosts((list) => [
-          {
-            ...(list.find((p) => p.id === rowId) || {}),
-            ...metaNow('posted'),
-            ...igx,
-            id: rowId,
-            url: url || list.find((p) => p.id === rowId)?.url,
-            created_at: list.find((p) => p.id === rowId)?.created_at || now,
-            updated_at: now,
-          },
-          ...list.filter((p) => p.id !== rowId),
-        ])
+      usePostsStore.getState().setPosts((list) => [
+        {
+          ...(list.find((p) => p.id === rowId) || {}),
+          ...metaNow('posted'),
+          ...igx,
+          id: rowId,
+          url: url || list.find((p) => p.id === rowId)?.url,
+          created_at: list.find((p) => p.id === rowId)?.created_at || now,
+          updated_at: now,
+        },
+        ...list.filter((p) => p.id !== rowId),
+      ])
       get().setIgFeed((f) => ({ ...f, loaded: false })) // reload the Instagram feed (merged by ig_media_id, no duplicate)
       const b = await new Promise((res) => c.toBlob(res, 'image/png'))
       await useDraftStore.getState().remember(b || undefined, igx)
