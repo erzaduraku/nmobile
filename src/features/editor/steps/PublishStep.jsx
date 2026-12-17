@@ -4,7 +4,7 @@ import { useInstagramStore, igUrlFor } from '@/features/instagram/store/instagra
 import { useSettingsStore } from '@/features/settings/store/settingsStore.js'
 import { useAuthStore } from '@/features/auth/store/authStore.js'
 import { useDraftStore } from '@/features/drafts/store/draftStore.js'
-import { download, share } from '../lib/exportActions.js'
+import { download, share, canShareFiles } from '../lib/exportActions.js'
 import { say } from '@/features/ui/store/toastStore.js'
 import { useState } from 'react'
 import { Send, Download, Copy, Sparkles, Loader2, Zap as Instagram, ExternalLink, CheckCircle2, Repeat, Undo2, AlignLeft, ListChecks, CalendarClock, BadgePercent, MessageCircleQuestion, Briefcase, List, Tag, Phone, Hash } from 'lucide-react'
@@ -59,7 +59,10 @@ export default function PublishStep() {
             )}
             <button className={`${ig ? 'btn-light' : 'btn-red text-xl'} flex items-center justify-center gap-2`} disabled={exporting} onClick={share}>{exporting ? <Loader2 size={22} className="animate-spin" /> : <Send size={22} />} {ig ? 'Shpërndaj (menyja e telefonit)' : 'Posto në Instagram'}</button>
             <div className="grid grid-cols-2 gap-3">
-              <button className="btn-light flex items-center justify-center gap-2" disabled={exporting} onClick={download}>{exporting ? <Loader2 size={20} className="animate-spin" /> : <Download size={20} />} Shkarko</button>
+              <div>
+                <button className="btn-light w-full flex items-center justify-center gap-2" disabled={exporting} onClick={download}>{exporting ? <Loader2 size={20} className="animate-spin" /> : <Download size={20} />} Shkarko</button>
+                {canShareFiles() && <p className="text-xs text-neutral-500 text-center mt-1">Ruhet te Fotot përmes menysë Ndaj</p>}
+              </div>
               <button className="btn-light flex items-center justify-center gap-2" onClick={() => copyCaption()}><Copy size={20} /> Kopjo caption</button>
             </div>
             <div className="pt-3 space-y-3">
