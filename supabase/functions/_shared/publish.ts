@@ -23,24 +23,37 @@ export async function publishImage(igUserId: string, token: string, ownerId: str
     const r1 = await fetch(`${GRAPH}/${igUserId}/media`, { method: 'POST', body: p })
     const c = await r1.json()
     if (!r1.ok || !c.id) throw new PublishError(c.error?.message || 'Container failed', 400, c)
-    // 3) wait until the container is ready (max ~40 s)
+    // 3) wait until the container is ready (max ~40 s); without FINISHED nothing is published
+    let ready = false
     for (let i = 0; i < 20; i++) {
       const st = await (await fetch(`${GRAPH}/${c.id}?fields=status_code&access_token=${token}`)).json()
-      if (st.status_code === 'FINISHED') break
+      if (st.status_code === 'FINISHED') { ready = true; break }
       if (st.status_code === 'ERROR' || st.status_code === 'EXPIRED') throw new PublishError('Instagram could not process the image', 400, st)
       await new Promise((r) => setTimeout(r, 2000))
     }
+    if (!ready) throw new PublishError('Instagrami nuk e përgatiti foton me kohë. Postimi nuk u publikua. Provo sërish pas pak.', 504)
     // 4) publish
     const r2 = await fetch(`${GRAPH}/${igUserId}/media_publish`, { method: 'POST', body: new URLSearchParams({ creation_id: c.id, access_token: token }) })
     const pub = await r2.json()
     if (!r2.ok || !pub.id) throw new PublishError(pub.error?.message || 'Publish failed', 400, pub)
-    // 5) public link of the new post; retry once, it can lag
+    // 5) public link of the new post; retry once, it can lag. The post is already live, so no error here
+    //    may make it look failed (the user would post it twice): the link is then just null.
     let permalink: string | null = null
     for (let i = 0; i < 2 && !permalink; i++) {
       if (i) await new Promise((r) => setTimeout(r, 1500))
-      const link = await (await fetch(`${GRAPH}/${pub.id}?fields=permalink&access_token=${token}`)).json()
-      permalink = link.permalink || null
+      try {
+        const link = await (await fetch(`${GRAPH}/${pub.id}?fields=permalink&access_token=${token}`)).json()
+        permalink = link?.permalink || null
+      } catch { console.error('publishImage: permalink lookup failed', String(pub.id)) } // error not logged: its text can contain the token
     }
     return { id: String(pub.id), permalink }
-  } finally { if (uploaded) await db.storage.from('ig-temp').remove([path]) }
+  } finally {
+    // cleanup only: a failure here must not replace the result (or the real error) of the publish
+    if (uploaded) {
+      try {
+        const { error } = await db.storage.from('ig-temp').remove([path])
+        if (error) console.error('publishImage: ig-temp cleanup failed', error.message)
+      } catch (e) { console.error('publishImage: ig-temp cleanup failed', String(e)) }
+    }
+  }
 }
