@@ -1,6 +1,6 @@
 // Publishes a JPEG (base64) to the CURRENT user's own Instagram account as a feed post or story.
 import { admin, cors, freshToken, json, userFrom } from '../_shared/common.ts'
-import { publishImage, PublishError } from '../_shared/publish.ts'
+import { publishImage, PublishError, UnknownResultError } from '../_shared/publish.ts'
 import { decodeBase64 } from 'jsr:@std/encoding/base64'
 
 Deno.serve(async (req) => {
@@ -14,6 +14,7 @@ Deno.serve(async (req) => {
     const token = await freshToken(acc)
     return json(await publishImage(acc.ig_user_id, token, user.id, decodeBase64(String(image).split(',').pop()!), caption, type))
   } catch (e) {
+    if (e instanceof UnknownResultError) return json({ error: e.message, code: 'unknown_result' }, e.status)
     if (e instanceof PublishError) return json(e.details === undefined ? { error: e.message } : { error: e.message, details: e.details }, e.status)
     return json({ error: String(e) }, 500)
   }
