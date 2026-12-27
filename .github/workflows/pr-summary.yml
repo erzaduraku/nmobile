@@ -1,0 +1,88 @@
+name: PR · What changed
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-summary-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  summary:
+    # PRs from forks only get a read-only token, so the body cannot be updated there
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const START = '<!-- auto:start -->'
+            const END = '<!-- auto:end -->'
+            const BODY_LIMIT = 65000 // GitHub allows 65536 characters
+            const { owner, repo } = context.repo
+            const pull_number = context.payload.pull_request.number
+
+            const files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number, per_page: 100 })
+            const commits = await github.paginate(github.rest.pulls.listCommits, { owner, repo, pull_number, per_page: 100 })
+
+            // First match wins, so the specific groups come before the general ones.
+            const GROUPS = [
+              ['🗄️ Migrations', (f) => /^supabase\/(migrations\/.+|schema)\.sql$/.test(f)],
+              ['🧪 Tests', (f) => /\.test\.[jt]sx?$|\/__snapshots__\/|^supabase\/functions\/tests\//.test(f)],
+              ['📚 Docs', (f) => /\.md$|^docs\//.test(f)],
+              ['⚡ Edge functions', (f) => f.startsWith('supabase/functions/')],
+              ['🖼️ Templates and themes', (f) => /^src\/features\/(templates|themes)\//.test(f)],
+              ['📱 App shell and pages', (f) => /^src\/(app\/|main\.jsx$)|^src\/features\/.+Page\.jsx$/.test(f)],
+              ['🧩 Components', (f) => /^src\/components\/|^src\/features\/.+\.jsx$/.test(f)],
+              ['🧠 Logic (stores, API, hooks, lib)', (f) => /^src\/.+\.js$/.test(f)],
+              ['🎨 Styles and public assets', (f) => /^(src\/styles|public)\//.test(f)],
+              ['⚙️ Config, CI and scripts', () => true],
+            ]
+            const ICONS = { added: '🆕', copied: '🆕', removed: '🗑️', renamed: '↪️' }
+
+            // Commit titles are free text: keep them from closing the block, adding HTML or notifying people.
+            const safe = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/@/g, '@\u200b')
+            const line = (f) => {
+              const name = f.status === 'renamed' ? `\`${f.previous_filename}\` → \`${f.filename}\`` : `\`${f.filename}\``
+              return `- ${ICONS[f.status] || '✏️'} ${name} (+${f.additions} / −${f.deletions})`
+            }
+
+            const grouped = GROUPS.map(([title]) => ({ title, files: [] }))
+            for (const f of files) grouped[GROUPS.findIndex(([, test]) => test(f.filename))].files.push(f)
+
+            const sum = (key) => files.reduce((n, f) => n + f[key], 0)
+            const build = (max) => {
+              const out = [START, '## What changed (automatic)', '']
+              if (grouped[0].files.length) {
+                out.push('⚠️ This PR has database migrations. Make sure they are pushed before merging.', '')
+              }
+              out.push(`**${files.length}** files · **+${sum('additions')} / −${sum('deletions')}** · **${commits.length}** commits`, '', '### Commits', '')
+              for (const c of commits) out.push(`- ${c.sha.slice(0, 7)} ${safe(c.commit.message.split('\n')[0])}`)
+              out.push('', '### Files', '')
+              for (const g of grouped.filter((g) => g.files.length)) {
+                out.push(`<details><summary>${g.title} (${g.files.length})</summary>`, '', ...g.files.slice(0, max).map(line))
+                if (g.files.length > max) out.push(`- … and ${g.files.length - max} more`)
+                out.push('', '</details>', '')
+              }
+              return [...out, END].join('\n')
+            }
+
+            // Read the body now: the one in the event may be older than an edit made since.
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number })
+            const body = pr.body || ''
+            const from = body.indexOf(START)
+            const to = body.indexOf(END, from)
+            const merge = (block) =>
+              from !== -1 && to !== -1 ? body.slice(0, from) + block + body.slice(to + END.length) : `${body.trimEnd()}\n\n${block}\n`.trimStart()
+
+            let next
+            for (const max of [80, 40, 20, 5]) {
+              next = merge(build(max))
+              if (next.length <= BODY_LIMIT) break
+            }
+            if (next !== body) await github.rest.pulls.update({ owner, repo, pull_number, body: next })
