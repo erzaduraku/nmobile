@@ -1,7 +1,7 @@
 import { assertEquals, assertRejects, assertStringIncludes } from 'jsr:@std/assert@1'
 import { isPermalink, isPublish, isStatus, isTempCleanup, reply, type Route, TOKEN, withBackend } from './helpers.ts'
 
-const { publishImage, PublishError } = await import('../_shared/publish.ts')
+const { publishImage, PublishError, UnknownResultError } = await import('../_shared/publish.ts')
 const publish = () => publishImage('IG1', TOKEN, 'user1', new Uint8Array([0xff, 0xd8, 0xff]), 'Përshkrimi')
 const LINK = 'https://www.instagram.com/p/X/'
 
@@ -41,6 +41,24 @@ Deno.test('never FINISHED: gives up after 20 checks 2 s apart, media_publish is 
   assertEquals(waits.filter((ms) => ms === 2000).length, 20)
   assertEquals(calls.filter(isPublish).length, 0)
   assertEquals(calls.filter(isTempCleanup).length, 1)
+})
+
+const unknownAnswers: Record<string, () => Response> = {
+  'connection lost': () => { throw new TypeError('connection reset') },
+  'answer is not JSON': () => new Response('<html>', { status: 502 }),
+  'answer without id or error': () => reply({}),
+}
+for (const [name, answer] of Object.entries(unknownAnswers)) {
+  Deno.test(`media_publish, ${name}: result unknown, sent only once`, async () => {
+    const { error, calls } = await failing((c) => isPublish(c) ? answer() : undefined)
+    assertEquals(error instanceof UnknownResultError, true)
+    assertEquals(calls.filter(isPublish).length, 1)
+  })
+}
+
+Deno.test('media_publish refused by Instagram: a clear failure with its message', async () => {
+  const { error } = await failing((c) => isPublish(c) ? reply({ error: { message: 'Limit reached' } }, 400) : undefined)
+  assertEquals([error instanceof UnknownResultError, error.message], [false, 'Limit reached'])
 })
 
 const brokenLinks: Record<string, () => Response> = {

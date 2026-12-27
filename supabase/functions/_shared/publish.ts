@@ -6,6 +6,12 @@ export class PublishError extends Error {
   constructor(message: string, public status = 400, public details?: unknown) { super(message) }
 }
 
+// media_publish was sent but its answer never arrived or could not be read: the post may or may not be live.
+// Not a failure: callers must not retry it or tell the user to just post again.
+export class UnknownResultError extends PublishError {
+  constructor() { super('Nuk dihet nëse postimi doli. Kontrollo Instagramin para se të postosh sërish.', 502) }
+}
+
 // Publishes JPEG bytes to an Instagram account as a feed post or story. Returns the media id and permalink.
 export async function publishImage(igUserId: string, token: string, ownerId: string, bytes: Uint8Array, caption = '', type = 'post') {
   const db = admin()
@@ -33,9 +39,14 @@ export async function publishImage(igUserId: string, token: string, ownerId: str
     }
     if (!ready) throw new PublishError('Instagrami nuk e përgatiti foton me kohë. Postimi nuk u publikua. Provo sërish pas pak.', 504)
     // 4) publish
-    const r2 = await fetch(`${GRAPH}/${igUserId}/media_publish`, { method: 'POST', body: new URLSearchParams({ creation_id: c.id, access_token: token }) })
-    const pub = await r2.json()
-    if (!r2.ok || !pub.id) throw new PublishError(pub.error?.message || 'Publish failed', 400, pub)
+    // deno-lint-ignore no-explicit-any
+    let pub: any
+    try {
+      const r2 = await fetch(`${GRAPH}/${igUserId}/media_publish`, { method: 'POST', body: new URLSearchParams({ creation_id: c.id, access_token: token }) })
+      pub = await r2.json()
+    } catch { throw new UnknownResultError() }
+    if (pub?.error) throw new PublishError(pub.error.message || 'Publish failed', 400, pub) // Instagram itself refused it
+    if (!pub?.id) throw new UnknownResultError()
     // 5) public link of the new post; retry once, it can lag. The post is already live, so no error here
     //    may make it look failed (the user would post it twice): the link is then just null.
     let permalink: string | null = null

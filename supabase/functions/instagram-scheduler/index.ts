@@ -1,7 +1,7 @@
 // Publishes scheduled posts whose time has come. Called every 5 minutes by pg_cron (migration 015).
 // Protected by the x-scheduler-secret header, checked against the Vault secret in the database.
 import { admin, freshToken, json } from '../_shared/common.ts'
-import { publishImage } from '../_shared/publish.ts'
+import { publishImage, UnknownResultError } from '../_shared/publish.ts'
 
 const BATCH = 3 // each publish can take ~45 s; stay well inside the function time limit
 const MAX_POSTED = 20 // same limit as src/features/posts/limits.js
@@ -35,6 +35,8 @@ async function publishOne(db: Db, id: string) {
     if (file.error || !file.data) throw new Error('Fotoja nuk u gjet në server')
     r = await publishImage(acc.ig_user_id, token, row.user_id, new Uint8Array(await file.data.arrayBuffer()), row.caption || '', row.type || 'post')
   } catch (e) {
+    // The post may be live: the row stays 'publishing' and is never retried; the STUCK_MIN check below warns the user.
+    if (e instanceof UnknownResultError) { console.error('instagram-scheduler: publish result unknown', id); return { id, unknown: true } }
     const error = String((e as Error)?.message || e).slice(0, 300)
     await db.from('posts').update({ status: 'failed', schedule_error: error, updated_at: nowIso() }).eq('id', id)
     return { id, error }

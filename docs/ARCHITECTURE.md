@@ -116,7 +116,9 @@ Function secrets: `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `INSTAGRAM_REDIREC
 1. upload the JPEG to `ig-temp`, 2. create the media container, 3. check its status up to 20 times, 2 s apart,
 4. `media_publish`, 5. read the permalink (one retry), then delete the temporary file.
 
-Without `FINISHED` in step 3 nothing is published and a `PublishError` is thrown. After step 4 the post is live, so a failed
+Without `FINISHED` in step 3 nothing is published and a `PublishError` is thrown. If the answer of step 4 is lost or unreadable,
+the result is unknown (`UnknownResultError`): it is never retried, and the app asks the user to check Instagram before posting
+again. An error returned by Instagram itself is a normal failure. After step 4 the post is live, so a failed
 permalink lookup only gives `permalink: null` and a failed cleanup is only logged.
 
 ### Planned posts
@@ -127,7 +129,8 @@ permalink lookup only gives `permalink: null` and a failed cleanup is only logge
   shared secret (`instagram_scheduler_secret`, migration 015) are read from Vault on each run.
 - Up to 3 due posts per run. Each one is locked by the update `scheduled` -> `publishing`; a row taken by another run is skipped.
 - Error before the post is live: `failed`, with the reason in `schedule_error`. The user can pick a new time or cancel.
-- Published: old posted rows are removed, then the row becomes `posted`. If saving fails, the row stays `publishing`.
+- Published: old posted rows are removed, then the row becomes `posted`. If saving fails, or the publish result is unknown, the
+  row stays `publishing`.
 - Rows left in `publishing` for 15 minutes become `failed` with a message asking the user to check Instagram first, because the
   post may be live.
 
@@ -154,16 +157,16 @@ RAM, storage, camera, battery and screen are separate fields in `features/editor
 
 ## Tests
 
-- `npm test` (Vitest, 11 files): caption, spec fields, text formatting, post limits, schedule and calendar, promote suggestion,
-  Instagram feed merge, Instagram login state, error boundary, Back navigation.
-- `supabase/functions/tests/` (Deno, 3 files): `publish.ts`, `instagram-scheduler`, `instagram-oauth`. Supabase and Instagram are
+- `npm test` (Vitest, 12 files): caption, spec fields, text formatting, post limits, schedule and calendar, promote suggestion,
+  Instagram feed merge, Instagram login state, server error messages, error boundary, Back navigation.
+- `supabase/functions/tests/` (Deno, 4 files): `publish.ts`, `instagram-publish`, `instagram-scheduler`, `instagram-oauth`. Supabase and Instagram are
   simulated through `globalThis.fetch`; the tests run without `--allow-net`. The command is in `README.md`.
 - Render/screenshot scripts in `scripts/` are run by hand.
 
 ## Tech debt
 
 - The automated tests never call the live Instagram API.
-- The Deno tests cover 2 of the 9 edge functions plus the shared publishing code.
+- The Deno tests cover 3 of the 9 edge functions plus the shared publishing code.
 - `ig-temp` files are deleted after publishing, but failures may leave files behind (no cleanup job).
 - Old template ids saved in posts fall back to the first template.
 

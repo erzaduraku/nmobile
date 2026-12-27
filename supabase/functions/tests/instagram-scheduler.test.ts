@@ -56,6 +56,26 @@ Deno.test('publish fails: the post becomes failed with the reason', async () => 
   assertStringIncludes(String(posts[0].schedule_error), 'Postimi nuk u publikua')
 })
 
+Deno.test('media_publish refused by Instagram: failed with its message', async () => {
+  const posts = [planned()]
+  await run(posts, (c) => isPublish(c) ? reply({ error: { message: 'Limit reached' } }, 400) : undefined)
+  assertEquals([posts[0].status, posts[0].schedule_error], ['failed', 'Limit reached'])
+})
+
+Deno.test('connection lost during media_publish: stays publishing, not retried, then the stuck check warns the user', async () => {
+  const posts = [planned()]
+  const { body, calls } = await run(posts, (c) => { if (isPublish(c)) throw new TypeError('connection reset') })
+  assertEquals(body.results, [{ id: 'p1', unknown: true }])
+  assertEquals(calls.filter(isPublish).length, 1)
+  assertEquals(posts[0].status, 'publishing')
+  assertEquals((await run(posts)).calls.filter(isPublish).length, 0)
+  assertEquals(posts[0].status, 'publishing')
+  posts[0].updated_at = ago(16)
+  assertEquals((await run(posts)).calls.filter(isPublish).length, 0)
+  assertEquals(posts[0].status, 'failed')
+  assertStringIncludes(String(posts[0].schedule_error), 'Kontrollo Instagramin')
+})
+
 const oldPosted = () => Array.from({ length: 20 }, (_, i) => planned({ id: `old${i}`, status: 'posted', updated_at: ago(100 + i) }))
 const isPrune = (c: Call) => c.method === 'DELETE' && c.url.pathname === '/storage/v1/object/posts'
 

@@ -87,7 +87,8 @@ export const useInstagramStore = create((set, get) => ({
       const b = await new Promise((res) => c.toBlob(res, 'image/png'))
       await useDraftStore.getState().remember(b || undefined, igx)
     } catch (e) {
-      say('Postimi dështoi: ' + e.message)
+      // unknown_result: the post may be live, so it is not called a failure
+      say(e.code === 'unknown_result' ? e.message : 'Postimi dështoi: ' + e.message)
     }
     set({ igBusy: false })
   },
