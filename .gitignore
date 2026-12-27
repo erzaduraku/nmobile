@@ -8,6 +8,9 @@ dist/
 *.zip
 .DS_Store
 
+# Personal Claude Code settings
+.claude/settings.local.json
+
 # Supabase CLI local state
 supabase/.temp/
 

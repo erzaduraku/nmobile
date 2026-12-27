@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "ask": [
+      "Bash(git push*)",
+      "Bash(gh pr create*)",
+      "Bash(gh pr merge*)",
+      "Bash(supabase db push*)",
+      "Bash(supabase migration repair*)",
+      "Bash(npx supabase db push*)",
+      "Bash(npx supabase migration repair*)",
+      "PowerShell(git push*)",
+      "PowerShell(gh pr create*)",
+      "PowerShell(gh pr merge*)",
+      "PowerShell(supabase db push*)",
+      "PowerShell(supabase migration repair*)",
+      "PowerShell(npx supabase db push*)",
+      "PowerShell(npx supabase migration repair*)"
+    ],
+    "deny": [
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "Bash(supabase db reset*)",
+      "Bash(npx supabase db reset*)",
+      "PowerShell(git push --force*)",
+      "PowerShell(git push -f*)",
+      "PowerShell(git push * --force*)",
+      "PowerShell(git push * -f*)",
+      "PowerShell(supabase db reset*)",
+      "PowerShell(npx supabase db reset*)",
+      "Read(./node_modules/**)",
+      "Read(./dist/**)",
+      "Read(./n-mobile/**)",
+      "Read(./coverage/**)",
+      "Read(./package-lock.json)"
+    ]
+  }
+}
