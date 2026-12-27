@@ -5,7 +5,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import prettier from 'eslint-config-prettier'
 
 export default [
-  { ignores: ['dist/', 'node_modules/', 'supabase/', 'public/'] },
+  { ignores: ['**/dist/', 'node_modules/', 'supabase/', 'public/'] },
   js.configs.recommended,
   {
     files: ['src/**/*.{js,jsx}'],
