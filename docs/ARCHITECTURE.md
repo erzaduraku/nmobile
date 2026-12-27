@@ -53,7 +53,7 @@ src/
     canvas/                draw.js (photo analysis, cutout, logo), decor.js, logoGeom.js
 supabase/
   schema.sql, migrations/001..017
-  config.toml              JWT check settings of the two AI functions
+  config.toml              JWT check settings (two AI functions, scheduler)
   functions/               9 edge functions (see below) + _shared/{common,publish}.ts
   functions/tests/         Deno tests
 .github/workflows/ci.yml   lint + Vitest + build (check), Deno tests (edge-functions)
@@ -104,7 +104,7 @@ the oldest rows with their files before saving; the triggers of migrations 013 a
 
 The functions called by the app check the signed-in user themselves (`userFrom`). `instagram-refresh` expects the service role
 key as bearer token. `instagram-scheduler` checks the `x-scheduler-secret` header; the cron job sends no `Authorization` header,
-so the function must be deployed with `--no-verify-jwt` (`config.toml` only sets this for the two AI functions).
+so the gateway's JWT check is turned off for it in `config.toml` (`verify_jwt = false`).
 
 Function secrets: `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `INSTAGRAM_REDIRECT_URI`, `GROQ_API_KEY`; optional
 `GROQ_TEXT_MODEL`, `GROQ_VISION_MODEL`, `ALLOWED_ORIGIN`.

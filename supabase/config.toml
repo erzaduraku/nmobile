@@ -7,3 +7,8 @@ verify_jwt = false
 
 [functions.analyze-ad]
 verify_jwt = false
+
+# Called by pg_cron (migrations 015 and 017) without an Authorization header, so the gateway's JWT check would reject it.
+# The function protects itself: it checks the x-scheduler-secret header against the secret in Vault.
+[functions.instagram-scheduler]
+verify_jwt = false
