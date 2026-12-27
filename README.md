@@ -4,7 +4,7 @@ Aplikacion web (PWA) për dyqanin **N Mobile**: ngarko foton e telefonit, zgjidh
 
 ## Si ta nisësh (kompjuter)
 
-Duhet Node.js 22.22.2+ ose 24.15+ (e kërkon `jsdom`, që përdoret nga testet).
+Duhet Node.js 22.22.2 ose më i ri (e kërkon `jsdom`, që përdoret nga testet).
 
 ```bash
 npm install        # instalon paketat (vetëm herën e parë)
