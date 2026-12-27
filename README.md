@@ -19,7 +19,7 @@ Testet e serverit (edge functions) kërkojnë [Deno](https://deno.com) 2 dhe nuk
 
 ```bash
 # në PowerShell: $env:DENO_NO_PACKAGE_JSON = 1, pastaj komanda deno
-DENO_NO_PACKAGE_JSON=1 deno test --no-check --no-lock --allow-env --allow-read=supabase/functions supabase/functions/tests/
+DENO_NO_PACKAGE_JSON=1 deno test --no-lock --allow-env --allow-read=supabase/functions supabase/functions/tests/
 ```
 
 Të dyja grupet ekzekutohen edhe në GitHub Actions (`.github/workflows/ci.yml`).

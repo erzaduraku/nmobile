@@ -28,4 +28,4 @@ jobs:
         with:
           deno-version: v2.x
       # no --allow-net: the tests cannot reach a real server
-      - run: deno test --no-check --no-lock --allow-env --allow-read=supabase/functions supabase/functions/tests/
+      - run: deno test --no-lock --allow-env --allow-read=supabase/functions supabase/functions/tests/
