@@ -37,7 +37,7 @@ Tokeni ruhet vetëm në server (Supabase), shfletuesi nuk e sheh kurrë.
 ## 4. Konfiguro produktin Instagram
 
 1. Në panelin e aplikacionit: **Use cases → Customize** (te Instagram) ose **Instagram → API setup with Instagram login**.
-2. Te _Permissions_ sigurohu që janë shtuar: `instagram_business_basic` dhe `instagram_business_content_publish`.
+2. Te _Permissions_ sigurohu që janë shtuar: `instagram_business_basic`, `instagram_business_content_publish` dhe `instagram_business_manage_insights` (statistikat). Aplikacioni i kërkon të treja kur lidhet llogaria.
 3. Te **Set up Instagram business login → Business login settings**:
    - **OAuth redirect URIs**: `https://nmobile.vercel.app/` (saktësisht si në hapin 2) → **Save**.
 4. Kopjo **Instagram App ID** dhe **Instagram App Secret** (te _App settings_ të seksionit Instagram).
@@ -59,7 +59,15 @@ supabase login
 supabase link --project-ref XXXXXXXX   # ID-ja nga URL-ja e projektit
 ```
 
-Ekzekuto migrimin e ri **`supabase/migrations/003_instagram.sql`** te SQL Editor (si 002).
+Te SQL Editor ekzekuto me radhë migrimet nga `supabase/migrations/` që nuk i ke ekzekutuar ende (lista: `supabase/migrations/README.md`). Për Instagramin duhen `003`, `006`, `010`, `011`, `012`, `014`, `015` dhe `017`.
+
+**Para `017_scheduler_url.sql`** krijo një herë sekretin `project_url` në Vault, me adresën e projektit tënd (planifikuesi e lexon prej andej):
+
+```sql
+select vault.create_secret('https://XXXXXXXX.supabase.co', 'project_url', 'Supabase project URL for the scheduler');
+```
+
+Pa këtë sekret, `017` ndalet me gabim dhe nuk ndryshon asgjë. Sekretin `instagram_scheduler_secret` e krijon vetë `015`.
 
 Vendos sekretet (vetëm në server):
 
@@ -73,7 +81,25 @@ Publiko funksionet:
 supabase functions deploy instagram-oauth
 supabase functions deploy instagram-publish
 supabase functions deploy instagram-refresh
+supabase functions deploy instagram-permalink
+supabase functions deploy instagram-insights
+supabase functions deploy instagram-media
+supabase functions deploy instagram-scheduler
 ```
+
+| Funksioni | Çka bën |
+| --- | --- |
+| `instagram-oauth` | përfundon lidhjen dhe ruan tokenin |
+| `instagram-publish` | poston menjëherë (“Posto direkt”) |
+| `instagram-refresh` | rifreskon tokenat që skadojnë brenda 10 ditëve (hapi 9) |
+| `instagram-permalink` | gjen linqet që mungojnë të postimeve të publikuara |
+| `instagram-insights` | lexon statistikat |
+| `instagram-media` | liston çka është publikuar në llogari |
+| `instagram-scheduler` | publikon postimet e planifikuara |
+
+**Planifikuesi:** `pg_cron` e thërret `instagram-scheduler` çdo 5 minuta pa header `Authorization`; funksioni mbrohet nga `x-scheduler-secret`. Prandaj `supabase/config.toml` e ka `verify_jwt = false` për të. Bëje deploy nga folderi i projektit, që CLI ta lexojë këtë skedar. Nëse kontrolli JWT mbetet i ndezur, postimet e planifikuara nuk dalin.
+
+Dy funksionet me AI (`generate-caption`, `analyze-ad`) nuk duhen për postim. Për to vendos edhe sekretin `GROQ_API_KEY` dhe bëju deploy njësoj.
 
 ## 7. Variablat e aplikacionit (Vercel dhe `.env.local`)
 
@@ -88,20 +114,22 @@ Ribëj **Deploy** në Vercel. (App ID është publik; **Secret-i nuk vendoset ku
 
 1. Hap aplikacionin → hyr → **Cilësime → Lidhe Instagramin** → lejo qasjen.
 2. Kthehesh te aplikacioni dhe sheh `@llogaria`. Te **Posto** shfaqet **“Posto direkt (@llogaria)”**.
-3. **Shkëput** e heq lidhjen (fshin tokenin nga databaza).
+3. Te **Planifiko** zgjidh një orë të paktën 10 minuta përpara. Postimi del në kontrollin e parë pas asaj ore (çdo 5 minuta) dhe te **Postimet** bëhet “Postuar”.
+4. Nëse del mesazhi “Nuk dihet nëse postimi doli” ose “Postimi u ndërpre”, kontrolloje Instagramin para se ta postosh sërish.
+5. **Shkëput** e heq lidhjen (fshin tokenin nga databaza).
 
 ## 9. Rifreskimi i tokenit
 
-Tokeni zgjat ~60 ditë dhe rifreskohet automatikisht kur postohet. Për siguri, planifiko `instagram-refresh` një herë në ditë:
+Tokeni zgjat ~60 ditë dhe rifreskohet automatikisht kur aplikacioni ose planifikuesi e përdor dhe i kanë mbetur më pak se 10 ditë. Për siguri, planifiko `instagram-refresh` një herë në ditë:
 Supabase → **Integrations → Cron** → job i ri → _HTTP request_ `POST https://XXXX.supabase.co/functions/v1/instagram-refresh` me header `Authorization: Bearer <SERVICE_ROLE_KEY>`.
 
 ## 10. Që çdo përdorues (jo vetëm testerët) të lidhet: App Review
 
 1. **App settings → Basic**: plotëso Privacy Policy URL, Terms URL, ikonën, kategorinë, emailin.
 2. **Business verification**: _Meta Business Suite → Settings → Security Center → Start verification_ (dokumente të biznesit: certifikata e regjistrimit, adresa, telefoni).
-3. **App Review → Permissions and features**: kërko **Advanced Access** për `instagram_business_basic` dhe `instagram_business_content_publish`.
-   - Shpjego përdorimin: “Pronari i dyqanit krijon postime nga fotot e produkteve dhe i publikon në llogarinë e vet.”
-   - Ngarko video (screencast) që tregon: hyrjen, Lidhe Instagramin, ekranin e lejeve, krijimin e postimit dhe publikimin.
+3. **App Review → Permissions and features**: kërko **Advanced Access** për `instagram_business_basic`, `instagram_business_content_publish` dhe `instagram_business_manage_insights`.
+   - Shpjego përdorimin: “Pronari i dyqanit krijon postime nga fotot e produkteve dhe i publikon në llogarinë e vet. Statistikat e postimeve i shfaqen vetëm atij.”
+   - Ngarko video (screencast) që tregon: hyrjen, Lidhe Instagramin, ekranin e lejeve, krijimin e postimit, publikimin dhe statistikat te **Postimet**.
 4. Pas aprovimit: kalo aplikacionin në **Live mode** (çelësi lart në panel).
 
 ## Kufizime të Instagramit
